@@ -26,8 +26,9 @@ organisations define what their rules say.
 
 ## What Safety Rules Are and Are Not
 
-Safety rules are deterministic checks against harmful AI outputs. They are 
-binary: a rule either fires or it does not.
+Safety rules are binary checks against harmful AI outputs: a rule either fires
+or it does not. Whether a rule fires is decided by a model call (gpt-4o), not by
+code, so the same response can be judged differently on repeat runs.
 
 **Appropriate for safety rules:**
 - Contraindications: drug X must not be given to patient population Y

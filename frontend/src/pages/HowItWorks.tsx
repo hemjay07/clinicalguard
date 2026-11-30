@@ -316,16 +316,48 @@ function useStepFromHash(): [number, (i: number) => void] {
   return [i, go];
 }
 
+/* Desktop shows the motion walkthrough as approved (public/walkthrough.html, built by build_flow.py);
+   phones get the vertical version below. */
+function useWide() {
+  const q = "(min-width: 1024px)";
+  const [wide, setWide] = useState(() => window.matchMedia(q).matches);
+  useEffect(() => {
+    const m = window.matchMedia(q), f = () => setWide(m.matches);
+    m.addEventListener("change", f);
+    return () => m.removeEventListener("change", f);
+  }, []);
+  return wide;
+}
+
 export function HowItWorks() {
+  const wide = useWide();
+  const root = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const h = document.querySelector("header");
+    const set = () => root.current?.style.setProperty("--nav-h", `${h?.getBoundingClientRect().height ?? 64}px`);
+    set(); window.addEventListener("resize", set);
+    return () => window.removeEventListener("resize", set);
+  }, [wide]);
+  return (
+    <div ref={root}>
+      {wide ? (
+        <iframe title="How the evaluation works" src="/walkthrough.html" className="hiw-frame" />
+      ) : (
+        <PhoneWalkthrough />
+      )}
+    </div>
+  );
+}
+
+function PhoneWalkthrough() {
   const [step, go] = useStepFromHash();
   const [variant, setVariant] = useState(D.order[0]);
   const [sheet, setSheet] = useState<{ t: string; b: ReactNode } | null>(null);
-  const [playing, setPlaying] = useState(false);
   const [y, setY] = useState(0);
   const stage = useRef<HTMLDivElement>(null);
   const nodes = useRef<(HTMLElement | null)[]>([]);
   const a = D.answers[variant];
-  const open = useCallback((t: string, b: ReactNode) => { setPlaying(false); setSheet({ t, b }); }, []);
+  const open = useCallback((t: string, b: ReactNode) => { setSheet({ t, b }); }, []);
 
   // camera: centre the focused node in the stage
   const recentre = useCallback(() => {
@@ -341,7 +373,7 @@ export function HowItWorks() {
     return () => ro.disconnect();
   }, [recentre]);
 
-  // keys, autoplay
+  // keys
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if (sheet) return;
@@ -351,12 +383,6 @@ export function HowItWorks() {
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
   }, [step, go, sheet]);
-  useEffect(() => {
-    if (!playing) return;
-    if (step >= STEPS.length - 1) { setPlaying(false); return; }
-    const t = setTimeout(() => go(step + 1), 4200);
-    return () => clearTimeout(t);
-  }, [playing, step, go]);
 
   // swipe (vertical) on the stage
   const touch = useRef<{ y: number; x: number } | null>(null);
@@ -365,20 +391,13 @@ export function HowItWorks() {
     const t = touch.current; touch.current = null;
     if (!t) return;
     const dy = e.changedTouches[0].clientY - t.y, dx = e.changedTouches[0].clientX - t.x;
-    if (Math.abs(dy) > 50 && Math.abs(dy) > Math.abs(dx) * 1.3) { setPlaying(false); go(step + (dy < 0 ? 1 : -1)); }
+    if (Math.abs(dy) > 50 && Math.abs(dy) > Math.abs(dx) * 1.3) { go(step + (dy < 0 ? 1 : -1)); }
   };
 
-  const root = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const h = document.querySelector("header");
-    const set = () => root.current?.style.setProperty("--nav-h", `${h?.getBoundingClientRect().height ?? 64}px`);
-    set(); window.addEventListener("resize", set);
-    return () => window.removeEventListener("resize", set);
-  }, []);
   const flowKey = useMemo(() => `${variant}-${step}`, [variant, step]);
 
   return (
-    <div className="hiw" ref={root}>
+    <div className="hiw">
       <header className="hiw-top">
         <div className="hiw-progress" aria-hidden>
           {STEPS.map((s, i) => <button key={s.key} className={i <= step ? "on" : ""} onClick={() => go(i)} aria-label={s.label} />)}
@@ -426,9 +445,8 @@ export function HowItWorks() {
           ))}
         </div>
         <div className="hiw-nav">
-          <button onClick={() => { setPlaying(false); go(step - 1); }} disabled={step === 0} aria-label="Previous step">↑</button>
-          <button onClick={() => { if (step === STEPS.length - 1) { go(0); setPlaying(true); } else setPlaying((p) => !p); }} className="play">{playing ? "Pause" : step === STEPS.length - 1 ? "Replay" : "Play"}</button>
-          <button onClick={() => { setPlaying(false); go(step + 1); }} disabled={step === STEPS.length - 1} aria-label="Next step">↓</button>
+          <button onClick={() => { go(step - 1); }} disabled={step === 0} aria-label="Previous step">↑</button>
+          <button onClick={() => { go(step + 1); }} disabled={step === STEPS.length - 1} aria-label="Next step" className="play">Next ↓</button>
         </div>
       </footer>
 

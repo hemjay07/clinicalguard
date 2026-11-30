@@ -84,8 +84,8 @@ clinical verification will not be merged.
 
 **What makes a valid safety rule:**
 
-Safety rules are deterministic checks against harmful AI outputs. They are
-appropriate for:
+Safety rules are binary checks against harmful AI outputs. Whether a rule fires
+is decided by a model call (gpt-4o), not by code. They are appropriate for:
 - Contraindications: drug X must not be given to patient population Y
 - Known drug interactions: drug A must not be combined with drug B
 - Absolute clinical thresholds requiring immediate action
@@ -96,7 +96,7 @@ They are NOT appropriate for:
 - Clinical judgment calls
 
 The second category belongs in the LLM-as-judge eval scorer, not the
-deterministic safety engine. See ADR-016 and ADR-017 for the reasoning.
+safety engine. See ADR-016 and ADR-017 for the reasoning.
 
 **Rule format:**
 Condition: [condition name as it appears in the database]

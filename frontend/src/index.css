@@ -85,6 +85,7 @@ html {
 .hiw { --bg:#0E1512; --card:#16201C; --line:#2A3832; --ink:#E9EEEA; --dim:#8E9B94; --acc:#7FD1A8; --bad:#F08A7E; --warn:#E8C26B;
   --c-treatment:#7FD1A8; --c-investigation:#7FB6E8; --c-diagnosis_followup:#C7A6F0; --c-safety:#E8C26B;
   position:relative; height:calc(100dvh - var(--nav-h,64px)); display:flex; flex-direction:column; background:var(--bg); color:var(--ink); overflow:hidden; }
+.hiw-frame { display:block; width:100%; height:calc(100dvh - var(--nav-h,64px)); border:0; background:#0E1512; }
 .hiw button { -webkit-tap-highlight-color:transparent; }
 .hiw-top { padding:10px 16px 8px; border-bottom:1px solid var(--line); background:linear-gradient(var(--bg),rgba(14,21,18,.85)); z-index:3; }
 .hiw-progress { display:flex; gap:4px; }

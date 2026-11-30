@@ -14,6 +14,7 @@ const DO_LINKS = [{ to: "/cases", label: "Cases" }];
 
 const REFERENCE_LINKS = [
   { to: "/about", label: "The framework" },
+  { to: "/how-it-works", label: "How it works" },
   { to: "/conditions", label: "Conditions" },
   { to: "/safety-rules", label: "Safety rules" },
   { to: "/methodology", label: "Methodology" },

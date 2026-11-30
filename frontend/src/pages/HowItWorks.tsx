@@ -399,11 +399,8 @@ function PhoneWalkthrough() {
   return (
     <div className="hiw">
       <header className="hiw-top">
-        <div className="hiw-progress" aria-hidden>
-          {STEPS.map((s, i) => <button key={s.key} className={i <= step ? "on" : ""} onClick={() => go(i)} aria-label={s.label} />)}
-        </div>
         <div className="hiw-titlebar">
-          <span className="hiw-kicker"><span className="hidden sm:inline">How the evaluation works · </span>Case {D.case.id}</span>
+          <span className="hiw-kicker"><b>{step + 1} / {STEPS.length}</b> · {STEPS[step].label}</span>
           <ScoreBar a={a} upto={step} />
         </div>
       </header>

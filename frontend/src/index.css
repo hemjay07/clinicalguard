@@ -91,8 +91,9 @@ html {
 .hiw-progress { display:flex; gap:4px; }
 .hiw-progress button { flex:1; height:4px; border-radius:2px; background:var(--line); transition:background .3s; padding:0; }
 .hiw-progress button.on { background:var(--acc); }
-.hiw-titlebar { display:flex; align-items:center; gap:12px; margin-top:8px; }
-.hiw-kicker { font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--dim); white-space:nowrap; }
+.hiw-titlebar { display:flex; align-items:center; gap:12px; }
+.hiw-kicker { font-size:12px; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:52%; }
+.hiw-kicker b { color:var(--acc); font-family:"IBM Plex Mono",monospace; font-weight:500; }
 .hiw-scorebar { flex:1; display:flex; align-items:center; gap:8px; min-width:0; }
 .hiw-track { flex:1; display:flex; gap:2px; height:8px; }
 .hiw-slot { background:#1F2B26; border-radius:2px; overflow:hidden; }

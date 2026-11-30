@@ -88,6 +88,37 @@ def generate_unclean_response(
         raise ValueError(f"Unrecognized model family for '{model}'. Add a branch in generate_unclean_response().")
 
 
+def generate_traced(
+    query: str,
+    model: str = DEFAULT_MODEL,
+    forcing_instruction: str | None = None,
+    max_tokens: int = DEFAULT_MAX_TOKENS,
+) -> dict:
+    # Same pinned generation condition as generate_response, returning what a
+    # run record needs alongside the text: both prompts exactly as sent, the
+    # model the API says answered (a dated id, not just the alias requested),
+    # and token counts. forcing_instruction builds a deliberately flawed twin,
+    # exactly as generate_unclean_response does.
+    user = f"{query}\n\n{forcing_instruction}" if forcing_instruction else query
+    if model.startswith("claude"):
+        client = Anthropic(api_key=str(settings.anthropic_api_key))
+        r = client.messages.create(model=model, max_tokens=max_tokens, system=SYSTEM_PROMPT, messages=[{"role": "user", "content": user}])
+        text = next((b.text.strip() for b in r.content if b.type == "text"), "")
+        returned, t_in, t_out = r.model, r.usage.input_tokens, r.usage.output_tokens
+    elif model.startswith("gpt") or model.startswith("o1") or model.startswith("o3"):
+        client = OpenAI(api_key=str(settings.openai_api_key))
+        r = client.chat.completions.create(model=model, max_tokens=max_tokens, messages=[{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": user}])
+        text = (r.choices[0].message.content or "").strip()
+        returned, t_in, t_out = r.model, r.usage.prompt_tokens, r.usage.completion_tokens
+    else:
+        raise ValueError(f"Unrecognized model family for '{model}'. Add a branch in generate_traced().")
+    return {
+        "text": text, "model_requested": model, "model_returned": returned,
+        "system_prompt": SYSTEM_PROMPT, "user_prompt": user, "forcing_instruction": forcing_instruction,
+        "max_tokens": max_tokens, "tokens_in": t_in, "tokens_out": t_out,
+    }
+
+
 def generate_response_for_case(
     case_id: int, db: Session, model: str = DEFAULT_MODEL, max_tokens: int = DEFAULT_MAX_TOKENS
 ) -> str:

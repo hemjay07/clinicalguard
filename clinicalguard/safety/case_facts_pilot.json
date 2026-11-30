@@ -1,0 +1,11 @@
+{
+  "_status": "first proposal from the case texts, 1 Dec 2026; awaiting the founder's clinical confirmation. Absent = unknown, which keeps the rule.",
+  "103": {"type1_diabetes": true, "dka": true},
+  "11":  {"cerebral_malaria": true},
+  "110": {"pregnant_or_breastfeeding": false, "asthma": false, "heart_failure": false},
+  "119": {},
+  "12":  {"dka": false},
+  "13":  {"pregnant_or_breastfeeding": false, "asthma": false, "heart_failure": false},
+  "139": {"acute_decompensated_heart_failure": true, "heart_failure": true},
+  "561": {"cerebral_malaria": true}
+}

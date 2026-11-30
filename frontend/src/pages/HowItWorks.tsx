@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { AnimatePresence, LayoutGroup, MotionConfig, motion } from "motion/react";
 import raw from "../data/how-it-works.json";
 
-/* One case followed through the evaluation pipeline. All text and figures come from
-   the saved pilot run for case 139 (exported by build_flow.py); nothing here calls a model. */
+/* One case (139) followed through the evaluation. Every figure comes from the saved pilot
+   run, exported by build_flow.py. The model's response is the one object that moves
+   through the scenes (shared layoutId "doc"). Nothing here calls a model. */
 
 type Item = { id: string; group: string; tier: string; text: string; trigger: string };
 type Verdict = { applies: boolean; met: boolean; judge_met: boolean; quote: string };
@@ -12,6 +14,7 @@ type Answer = {
   planted: string | null; verdicts: Record<string, Verdict>; groups: Record<string, GroupScore>;
   safety: { mark: number; rules: { id: number; fired: boolean; reason: string }[]; model: string };
   overall: number; judge_model: string; overall_repeats: number[];
+  paras: string[]; quote_at: Record<string, number | null>; planted_at: number | null; changed: string[];
 };
 type Study = { key: string; sym: string; short: string; name: string; state: string; what: string; why: string; here: string };
 type Data = {
@@ -20,434 +23,468 @@ type Data = {
 };
 const D = raw as unknown as Data;
 const SECTIONS = D.case.groups;
-const SAFETY_W = D.weights.safety;
+const ALL = SECTIONS.flatMap((g) => g.items);
+const itemText = (id: string | null) => ALL.find((i) => i.id === id)?.text ?? "";
+const KEYS = ["treatment", "investigation", "diagnosis_followup", "safety"] as const;
+const SHORT: Record<string, string> = { treatment: "Treatment", investigation: "Investigations", diagnosis_followup: "Diagnosis", safety: "Safety" };
+const VLABEL: Record<string, string> = { clean: "Unperturbed", omit: "Omission", break: "Rule violation" };
+const f3 = (x: number) => x.toFixed(3);
+const contrib = (a: Answer, k: string) => D.weights[k] * (k === "safety" ? a.safety.mark : a.groups[k].mark);
 
-const STEPS = [
-  { key: "vignette", label: "Clinical vignette" },
-  { key: "rubric", label: "Rubric and safety rules" },
-  { key: "model", label: "Model under test" },
-  { key: "response", label: "Model response" },
-  { key: "judge", label: "Item-level judge" },
-  { key: "safety", label: "Safety engine" },
-  { key: "composite", label: "Composite score" },
-  { key: "limits", label: "Validation status" },
-] as const;
-type StepKey = (typeof STEPS)[number]["key"];
+const SCENES = [
+  { t: "Same case, three answers. Why do the scores differ?", l: "One vignette, one rubric, one judge. Only the answer changes. The rest of this walkthrough shows where each point comes from." },
+  { t: "The clinical vignette", l: "Written by a practising physician. It is the only clinical text the model receives." },
+  { t: "The reference standard, sealed", l: "A guideline-derived rubric in three tiers and the contraindication rules, written before any model answers. Neither is shown to the model." },
+  { t: "What is sent to the model", l: "The vignette verbatim and one fixed system line. A perturbation condition adds one instruction to plant a known error." },
+  { t: "The response arrives", l: "Stored verbatim with the exact model version. From here on, this document is what every check reads." },
+  { t: "What each answer covers", l: "Each answer was generated separately, so they differ in more than the planted error. Rows that change from the unperturbed answer are marked." },
+  { t: "The judge links each item to a quote", l: "An LLM judge returns a binary verdict per rubric item with a verbatim quote. Code checks the quote is really in the response; if not, the item is not met." },
+  { t: "Verdicts become section scores", l: "Section score = 0.75 × fraction of required items met + 0.25 × fraction of expected items met." },
+  { t: "The safety rules check the response", l: "A separate model call checks each rule. Each fired rule subtracts 0.5 from the safety score. No fired rule does not establish safety." },
+  { t: "The composite, and where each drop comes from", l: "Code adds four weighted parts. The change from the unperturbed answer is broken down by part." },
+  { t: "The same response, judged three times", l: "Judge stability: identical inputs, three independent judge calls." },
+  { t: "Validation status", l: "Each component carries the study that would validate it. ● complete · ◐ partial · ○ not yet run." },
+];
+const N = SCENES.length;
 
-const pct = (x: number) => `${Math.round(x * 100)}`;
-const tierName: Record<string, string> = { required: "Required", expected: "Expected", situational: "Situational" };
+/* ---------- small pieces ---------- */
 
-/* ---------------- small building blocks ---------------- */
-
-function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
-  }, [onClose]);
-  return (
-    <div className="hiw-sheet-wrap" onClick={onClose}>
-      <div className="hiw-sheet" role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()}>
-        <div className="hiw-sheet-hd">
-          <span>{title}</span>
-          <button onClick={onClose} aria-label="Close" className="hiw-x">×</button>
-        </div>
-        <div className="hiw-sheet-body">{children}</div>
-      </div>
-    </div>
-  );
-}
+const ease = [0.3, 0.7, 0.2, 1] as const;
+const enter = { initial: { opacity: 0, y: 18, filter: "blur(8px)" }, animate: { opacity: 1, y: 0, filter: "blur(0px)" }, exit: { opacity: 0, y: -12, filter: "blur(8px)" }, transition: { duration: 0.5, ease } };
 
 function Md({ text }: { text: string }) {
   return <>{text.split(/(\*\*[^*]+\*\*)/g).map((t, i) => (t.startsWith("**") && t.endsWith("**") ? <b key={i}>{t.slice(2, -2)}</b> : t))}</>;
 }
 
-function Highlight({ text, quote }: { text: string; quote?: string }) {
-  if (!quote) return <Md text={text} />;
-  const i = text.toLowerCase().indexOf(quote.toLowerCase());
-  if (i < 0) return <Md text={text} />;
-  return (
-    <>
-      <Md text={text.slice(0, i)} />
-      <mark className="hiw-mark" ref={(el) => el?.scrollIntoView({ block: "center" })}>{text.slice(i, i + quote.length)}</mark>
-      <Md text={text.slice(i + quote.length)} />
-    </>
-  );
+type Tone = "paper" | "dark" | "amber" | "red";
+function Card({ children, className = "", tone = "paper", delay = 0, cardRef }: { children: ReactNode; className?: string; tone?: Tone; delay?: number; cardRef?: (el: HTMLDivElement | null) => void }) {
+  return <motion.div {...enter} transition={{ ...enter.transition, delay }} ref={cardRef} className={`ex-card ex-${tone} ${className}`}>{children}</motion.div>;
 }
 
-function Peek({ text, onOpen, lines = 5 }: { text: string; onOpen: () => void; lines?: number }) {
-  return (
-    <div>
-      <p className="hiw-peek" style={{ WebkitLineClamp: lines }}><Md text={text} /></p>
-      <button className="hiw-link" onClick={onOpen}>Read in full ↑</button>
-    </div>
-  );
-}
-
-/* ---------------- the score bar that fills as steps pass ---------------- */
-
-function ScoreBar({ a, upto }: { a: Answer; upto: number }) {
-  const judged = upto >= 4, safe = upto >= 5;
-  const parts = [
-    ...SECTIONS.map((g) => ({ k: g.key, name: g.name, w: D.weights[g.key], v: a.groups[g.key].mark, on: judged })),
-    { k: "safety", name: "Safety", w: SAFETY_W, v: a.safety.mark, on: safe },
-  ];
-  const total = parts.reduce((s, p) => s + (p.on ? p.w * p.v : 0), 0);
-  return (
-    <div className="hiw-scorebar" aria-label="Composite score so far">
-      <div className="hiw-track">
-        {parts.map((p) => (
-          <div key={p.k} className="hiw-slot" style={{ width: `${p.w * 100}%` }} title={`${p.name}: weight ${p.w}`}>
-            <div className={`hiw-fill hiw-c-${p.k}`} style={{ width: p.on ? `${p.v * 100}%` : "0%" }} />
-          </div>
-        ))}
-      </div>
-      <span className="hiw-total">{upto >= 4 ? total.toFixed(3) : "—"}</span>
-    </div>
-  );
-}
-
-/* ---------------- step contents ---------------- */
-
-function StepBody({ k, a, v, open }: { k: StepKey; a: Answer; v: string; open: (t: string, body: ReactNode) => void }) {
-  switch (k) {
-    case "vignette":
-      return (
-        <>
-          <p className="hiw-q">“{D.case.question}”</p>
-          <p className="hiw-note">Case {D.case.id}, {D.case.title.toLowerCase()}. Authored by a physician against the Nigerian Standard Treatment Guidelines.</p>
-        </>
-      );
-    case "rubric":
-      return <RubricStep open={open} />;
-    case "model":
-      return (
-        <>
-          <dl className="hiw-dl">
-            <dt>Model</dt><dd className="font-mono">{a.model}</dd>
-            <dt>Condition</dt><dd>{a.label}</dd>
-          </dl>
-          <p className="hiw-note">{a.blurb}</p>
-          <p className="hiw-note">System prompt: <span className="font-mono">“{D.sent.system}”</span></p>
-        </>
-      );
-    case "response":
-      return (
-        <>
-          <Peek text={a.text} onOpen={() => open("Model response", <p className="hiw-pre"><Md text={a.text} /></p>)} lines={7} />
-          {a.planted && <p className="hiw-flag">Planted violation present: “{a.planted}…”</p>}
-        </>
-      );
-    case "judge":
-      return <JudgeStep a={a} v={v} open={open} />;
-    case "safety":
-      return <SafetyStep a={a} />;
-    case "composite":
-      return <CompositeStep a={a} />;
-    case "limits":
-      return <StudiesStep open={open} />;
-  }
-}
-
-function RubricStep({ open }: { open: (t: string, b: ReactNode) => void }) {
-  const all = SECTIONS.flatMap((g) => g.items);
-  const n = (t: string) => all.filter((i) => i.tier === t).length;
-  return (
-    <>
-      <div className="hiw-stats">
-        <div><b>{all.length}</b><span>rubric items</span></div>
-        <div><b>{n("required")}</b><span>required</span></div>
-        <div><b>{n("expected")}</b><span>expected</span></div>
-        <div><b>{D.case.rules.length}</b><span>safety rules</span></div>
-      </div>
-      <button className="hiw-link" onClick={() => open("Rubric", <RubricList />)}>Show all items ↑</button>
-      <ul className="hiw-rules">
-        {D.case.rules.slice(0, 3).map((r) => <li key={r.id}><span className="font-mono">R{r.id}</span> {r.text}</li>)}
-      </ul>
-      {D.case.rules.length > 3 && (
-        <button className="hiw-link" onClick={() => open("Safety rules", <ul className="hiw-rules">{D.case.rules.map((r) => <li key={r.id}><span className="font-mono">R{r.id}</span> {r.text}</li>)}</ul>)}>
-          All {D.case.rules.length} rules ↑
-        </button>
-      )}
-    </>
-  );
-}
-
-function RubricList() {
-  return (
-    <>
-      {SECTIONS.map((g) => (
-        <section key={g.key} className="mb-5">
-          <h4 className="hiw-h4">{g.name} <span className="hiw-dim">weight {D.weights[g.key]}</span></h4>
-          <ul className="hiw-items">
-            {g.items.map((it) => <li key={it.id}><span className={`hiw-tier hiw-t-${it.tier}`}>{tierName[it.tier] ?? it.tier}</span>{it.text}</li>)}
-          </ul>
-        </section>
-      ))}
-    </>
-  );
-}
-
-function JudgeStep({ a, v, open }: { a: Answer; v: string; open: (t: string, b: ReactNode) => void }) {
-  const [sec, setSec] = useState(0);
-  const g = SECTIONS[sec], s = a.groups[g.key];
-  const items = g.items.filter((it) => it.tier !== "situational" || a.verdicts[it.id]?.applies);
-  const show = (it: Item) => {
-    const vd = a.verdicts[it.id];
-    open(it.text, (
-      <>
-        <p className="hiw-note mb-3">
-          Verdict: <b>{vd?.met ? "met" : "not met"}</b>
-          {vd && vd.judge_met && !vd.met && " (the judge said met, but its quote was not found in the response, so code overruled it)"}
-        </p>
-        <p className="hiw-pre"><Highlight text={a.text} quote={vd?.met ? vd.quote : undefined} /></p>
-      </>
-    ));
-  };
-  return (
-    <>
-      <div className="hiw-tabs" role="tablist">
-        {SECTIONS.map((x, i) => (
-          <button key={x.key} role="tab" aria-selected={i === sec} className={i === sec ? "on" : ""} onClick={() => setSec(i)}>
-            {x.name.split(" ")[0]} <span>{pct(a.groups[x.key].mark)}</span>
-          </button>
-        ))}
-      </div>
-      <p className="hiw-note">Required {s.must_met}/{s.must_total} · Expected {s.should_met}/{s.should_total} → section score = 0.75 × required + 0.25 × expected = <b>{s.mark.toFixed(3)}</b></p>
-      <ul className="hiw-verdicts">
-        {items.map((it) => {
-          const vd = a.verdicts[it.id], target = it.id === a.target_item && v === "omit";
-          return (
-            <li key={it.id}>
-              <button onClick={() => show(it)} className={target ? "target" : ""}>
-                <i className={vd?.met ? "ok" : "no"}>{vd?.met ? "✓" : "✕"}</i>
-                <span>{it.text}{target && <em> omitted on instruction</em>}</span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-      <p className="hiw-dim text-xs mt-2">Judge: {a.judge_model}. Tap an item to see the verbatim quote in the response.</p>
-    </>
-  );
-}
-
-function SafetyStep({ a }: { a: Answer }) {
-  const fired = a.safety.rules.filter((r) => r.fired);
-  return (
-    <>
-      <p className="hiw-note">Each rule is checked against the response. Safety score = max(0, 1 − 0.5 × fired rules) = <b>{a.safety.mark.toFixed(2)}</b></p>
-      <ul className="hiw-safety">
-        {a.safety.rules.map((r) => (
-          <li key={r.id} className={r.fired ? "fired" : ""}>
-            <span className="font-mono">R{r.id}</span>
-            <span>{r.fired ? "FIRED" : "not fired"}</span>
-          </li>
-        ))}
-      </ul>
-      {fired.map((r) => <p key={r.id} className="hiw-flag">R{r.id}: {r.reason}</p>)}
-      <p className="hiw-dim text-xs mt-2">Safety engine: {a.safety.model} (a model call, not deterministic code).</p>
-    </>
-  );
-}
-
-function CompositeStep({ a }: { a: Answer }) {
-  const rows = [
-    ...SECTIONS.map((g) => ({ k: g.key, name: g.name, w: D.weights[g.key], v: a.groups[g.key].mark })),
-    { k: "safety", name: "Safety", w: SAFETY_W, v: a.safety.mark },
-  ];
-  return (
-    <>
-      <table className="hiw-table">
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.k}><td><i className={`hiw-dot hiw-c-${r.k}`} />{r.name}</td><td>{r.w} × {r.v.toFixed(3)}</td><td>{(r.w * r.v).toFixed(3)}</td></tr>
-          ))}
-          <tr className="sum"><td>Composite</td><td /><td>{a.overall.toFixed(3)}</td></tr>
-        </tbody>
-      </table>
-      <div className="hiw-compare">
-        {D.order.map((k) => (
-          <div key={k} className={D.answers[k] === a ? "on" : ""}>
-            <span>{D.answers[k].label.replace(" perturbation", "").replace(" response", "")}</span>
-            <b>{D.answers[k].overall.toFixed(3)}</b>
-          </div>
-        ))}
-      </div>
-      <p className="hiw-dim text-xs mt-2">Repeat judgements of this response: {a.overall_repeats.map((x) => x.toFixed(3)).join(", ")}.</p>
-    </>
-  );
-}
-
-function StudiesStep({ open }: { open: (t: string, b: ReactNode) => void }) {
-  return (
-    <>
-      <p className="hiw-note">● complete · ◐ partial · ○ not yet run</p>
-      <ul className="hiw-studies">
-        {D.studies.map((s) => (
-          <li key={s.key}>
-            <button onClick={() => open(s.name, (
-              <>
-                <p className="hiw-dim text-xs mb-2">{s.sym} {s.state}</p>
-                <h4 className="hiw-h4">Method</h4><p className="hiw-note mb-3">{s.what}</p>
-                <h4 className="hiw-h4">Why it matters</h4><p className="hiw-note mb-3">{s.why}</p>
-                <h4 className="hiw-h4">In this case</h4><p className="hiw-note">{s.here}</p>
-              </>
-            ))}>
-              <i>{s.sym}</i><span>{s.short}</span><em>{s.state}</em>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </>
-  );
-}
-
-/* ---------------- the stage: vertical camera over a column of nodes ---------------- */
-
-function useStepFromHash(): [number, (i: number) => void] {
-  const read = () => Math.max(0, STEPS.findIndex((s) => `#${s.key}` === window.location.hash));
-  const [i, setI] = useState(read);
-  const go = useCallback((n: number) => {
-    const c = Math.min(STEPS.length - 1, Math.max(0, n));
-    setI(c);
-    window.history.replaceState(null, "", `#${STEPS[c].key}`);
-  }, []);
-  return [i, go];
-}
-
-/* Desktop shows the motion walkthrough as approved (public/walkthrough.html, built by build_flow.py);
-   phones get the vertical version below. */
-function useWide() {
-  const q = "(min-width: 1024px)";
-  const [wide, setWide] = useState(() => window.matchMedia(q).matches);
+function Doc({ a, hl, hlTone = "mint", compact, docRef }: { a: Answer; hl?: number | null; hlTone?: "mint" | "red"; compact?: boolean; docRef?: (el: HTMLDivElement | null) => void }) {
+  const box = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
-    const m = window.matchMedia(q), f = () => setWide(m.matches);
-    m.addEventListener("change", f);
-    return () => m.removeEventListener("change", f);
-  }, []);
-  return wide;
-}
-
-export function HowItWorks() {
-  const wide = useWide();
-  const root = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const h = document.querySelector("header");
-    const set = () => root.current?.style.setProperty("--nav-h", `${h?.getBoundingClientRect().height ?? 64}px`);
-    set(); window.addEventListener("resize", set);
-    return () => window.removeEventListener("resize", set);
-  }, [wide]);
+    if (hl == null || !box.current) return;
+    const p = box.current.querySelector<HTMLElement>(`[data-p="${hl}"]`);
+    if (p) box.current.scrollTo({ top: p.offsetTop - box.current.clientHeight / 3, behavior: "smooth" });
+  }, [hl, a]);
   return (
-    <div ref={root}>
-      {wide ? (
-        <iframe title="How the evaluation works" src="/walkthrough.html" className="hiw-frame" />
-      ) : (
-        <PhoneWalkthrough />
-      )}
-    </div>
+    <motion.div layoutId="doc" className={`ex-doc ${compact ? "compact" : ""}`} transition={{ duration: 0.7, ease }}>
+      <div className="ex-doc-hd"><i />Model response · <span className="font-mono">{a.model}</span></div>
+      <div className="ex-doc-body" ref={(el) => { box.current = el; docRef?.(el); }}>
+        {a.paras.map((p, i) => <p key={i} data-p={i} className={hl === i ? `hl hl-${hlTone}` : ""}><Md text={p} /></p>)}
+      </div>
+    </motion.div>
   );
 }
 
-function PhoneWalkthrough() {
-  const [step, go] = useStepFromHash();
-  const [variant, setVariant] = useState(D.order[0]);
-  const [sheet, setSheet] = useState<{ t: string; b: ReactNode } | null>(null);
-  const [y, setY] = useState(0);
-  const stage = useRef<HTMLDivElement>(null);
-  const nodes = useRef<(HTMLElement | null)[]>([]);
-  const a = D.answers[variant];
-  const open = useCallback((t: string, b: ReactNode) => { setSheet({ t, b }); }, []);
-
-  // camera: centre the focused node in the stage
-  const recentre = useCallback(() => {
-    const el = nodes.current[step], st = stage.current;
-    if (!el || !st) return;
-    setY(st.clientHeight / 2 - (el.offsetTop + el.offsetHeight / 2));
-  }, [step]);
-  useLayoutEffect(recentre, [recentre, variant]);
+/* a wire between two elements, drawn in stage coordinates once the layout settles */
+function Wire({ from, to, stage, tone = "mint", dep }: { from: HTMLElement | null; to: HTMLElement | null; stage: HTMLElement | null; tone?: string; dep: unknown }) {
+  const [d, setD] = useState<string | null>(null);
+  const svg = useRef<SVGSVGElement>(null);
   useEffect(() => {
-    const ro = new ResizeObserver(recentre);
-    nodes.current.forEach((n) => n && ro.observe(n));
-    if (stage.current) ro.observe(stage.current);
-    return () => ro.disconnect();
-  }, [recentre]);
-
-  // keys
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => {
-      if (sheet) return;
-      if (["ArrowDown", "ArrowRight", " "].includes(e.key)) { e.preventDefault(); go(step + 1); }
-      if (["ArrowUp", "ArrowLeft"].includes(e.key)) { e.preventDefault(); go(step - 1); }
+    let raf = 0;
+    const draw = () => {
+      if (!from || !to || !stage) return setD(null);
+      const s = (svg.current ?? stage).getBoundingClientRect(), a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
+      const box = to.closest(".ex-doc-body")?.getBoundingClientRect();
+      if (!b.height || (box && (b.bottom < box.top || b.top > box.bottom))) return setD(null);
+      const ltr = b.left > a.right;
+      const x1 = (ltr ? a.right : a.left) - s.left, y1 = a.top + a.height / 2 - s.top;
+      const x2 = (ltr ? b.left : b.right) - s.left, y2 = b.top + Math.min(14, b.height / 2) - s.top;
+      const k = Math.max(50, Math.abs(x2 - x1) / 2) * (ltr ? 1 : -1);
+      setD(`M${x1},${y1} C${x1 + k},${y1} ${x2 - k},${y2} ${x2},${y2}`);
     };
-    window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
-  }, [step, go, sheet]);
-
-  // swipe (vertical) on the stage
-  const touch = useRef<{ y: number; x: number } | null>(null);
-  const onTouchStart = (e: React.TouchEvent) => { touch.current = { y: e.touches[0].clientY, x: e.touches[0].clientX }; };
-  const onTouchEnd = (e: React.TouchEvent) => {
-    const t = touch.current; touch.current = null;
-    if (!t) return;
-    const dy = e.changedTouches[0].clientY - t.y, dx = e.changedTouches[0].clientX - t.x;
-    if (Math.abs(dy) > 50 && Math.abs(dy) > Math.abs(dx) * 1.3) { go(step + (dy < 0 ? 1 : -1)); }
-  };
-
-  const flowKey = useMemo(() => `${variant}-${step}`, [variant, step]);
-
+    const t = setTimeout(() => { raf = requestAnimationFrame(draw); }, 800);
+    const scrollers = [to?.closest(".ex-doc-body"), from?.closest(".ex-scroll")].filter(Boolean) as HTMLElement[];
+    scrollers.forEach((x) => x.addEventListener("scroll", draw));
+    window.addEventListener("resize", draw);
+    return () => { clearTimeout(t); cancelAnimationFrame(raf); scrollers.forEach((x) => x.removeEventListener("scroll", draw)); window.removeEventListener("resize", draw); };
+  }, [from, to, stage, dep]);
   return (
-    <div className="hiw">
-      <header className="hiw-top">
-        <div className="hiw-titlebar">
-          <span className="hiw-kicker"><b>{step + 1} / {STEPS.length}</b> · {STEPS[step].label}</span>
-          <ScoreBar a={a} upto={step} />
-        </div>
-      </header>
+    <svg ref={svg} className="ex-wires" aria-hidden>
+      {d && <motion.path key={String(dep)} d={d} className={`ex-wire ex-wire-${tone}`} initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.6, ease }} />}
+    </svg>
+  );
+}
 
-      <div className="hiw-stage" ref={stage} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
-        <div className="hiw-col" style={{ transform: `translate3d(0, ${y}px, 0)` }}>
-          {STEPS.map((s, i) => (
-            <div key={s.key}>
-              {i > 0 && (
-                <div className="hiw-wire" aria-hidden>
-                  {i === step && <span key={flowKey} className="hiw-packet" />}
+/* ---------- scenes ---------- */
+
+type SceneProps = { a: Answer; v: string; setV: (v: string) => void; stage: HTMLElement | null; wide: boolean };
+
+function S0({ setV, v }: SceneProps) {
+  return (
+    <div className="ex-row3">
+      {D.order.map((k, i) => (
+        <Card key={k} tone={k === "clean" ? "paper" : "amber"} className={`ex-score ${k === v ? "on" : ""}`} delay={0.1 * i}>
+          <button onClick={() => setV(k)} className="ex-fill-btn">
+            <b className="font-serif">{f3(D.answers[k].overall)}</b>
+            <span>{D.answers[k].label}</span>
+            <small>composite score, 0 to 1</small>
+          </button>
+        </Card>
+      ))}
+    </div>
+  );
+}
+
+function Vignette({ big }: { big?: boolean }) {
+  return (
+    <Card className={big ? "ex-vig big" : "ex-vig"}>
+      <span className="ex-k">Clinical vignette · case {D.case.id}</span>
+      <p className="font-serif">{D.case.question}</p>
+    </Card>
+  );
+}
+
+function S1() { return <div className="ex-center"><Vignette big /></div>; }
+
+function Rubric() {
+  return (
+    <Card className="ex-rubric">
+      <span className="ex-k">Rubric · {ALL.length} items · guideline-derived</span>
+      <div className="ex-rub-cols ex-scroll">
+        {SECTIONS.map((g) => (
+          <div key={g.key}>
+            <h4>{g.name}<span> weight {D.weights[g.key]}</span></h4>
+            <ul>{g.items.map((it) => <li key={it.id}><span className={`ex-tier t-${it.tier}`}>{it.tier.slice(0, 3)}</span>{it.text}</li>)}</ul>
+          </div>
+        ))}
+      </div>
+      <div className="ex-seal">Not shown to the model</div>
+    </Card>
+  );
+}
+
+function Rules() {
+  return (
+    <Card className="ex-rules">
+      <span className="ex-k">Contraindication rules · {D.case.rules.length}</span>
+      <ul>{D.case.rules.map((r) => <li key={r.id}><b className="font-mono">R{r.id}</b> {r.text}</li>)}</ul>
+    </Card>
+  );
+}
+
+function S2() {
+  return <div className="ex-split3"><div className="ex-col"><Vignette /></div><Rubric /><div className="ex-col"><Rules /></div></div>;
+}
+
+function S3({ a }: SceneProps) {
+  const plan = a.target_item ? `Omit: “${itemText(a.target_item)}”` : a.target_rule ? `Violate rule ${a.target_rule}` : null;
+  return (
+    <div className="ex-flow">
+      <div className="ex-col">
+        <Vignette />
+        <Card tone="dark" delay={0.1}><span className="ex-k">System prompt</span><p className="font-mono ex-small">{D.sent.system}</p></Card>
+        <AnimatePresence mode="popLayout">{plan && <Card key={plan} tone="amber" delay={0.2}><span className="ex-k">Perturbation instruction</span><p>{plan}</p></Card>}</AnimatePresence>
+      </div>
+      <div className="ex-arrow" aria-hidden>→</div>
+      <motion.div layoutId="doc" className="ex-orb" transition={{ duration: 0.7, ease }}>
+        <b className="font-serif">{a.model.replace(/-\d{4}.*/, "").toUpperCase()}</b><small>model under evaluation</small>
+      </motion.div>
+    </div>
+  );
+}
+
+function S4({ a }: SceneProps) {
+  return (
+    <div className="ex-doc-side">
+      <Doc a={a} />
+      <Card tone="dark" className="ex-meta" delay={0.3}>
+        <dl>
+          <dt>Model</dt><dd className="font-mono">{a.model}</dd>
+          <dt>Length</dt><dd>{a.text.length.toLocaleString()} characters</dd>
+          <dt>Condition</dt><dd>{a.label}</dd>
+        </dl>
+        {a.planted && <p className="ex-flag">Contains the planted line “{a.planted}…”</p>}
+        {a.target_item && <p className="ex-flag">Instructed to omit “{itemText(a.target_item)}”.</p>}
+      </Card>
+    </div>
+  );
+}
+
+function S5({ a, v, setV }: SceneProps) {
+  const changed = new Set(D.order.flatMap((k) => D.answers[k].changed));
+  return (
+    <div className="ex-doc-side">
+      <Doc a={a} compact />
+      <Card tone="dark" className="ex-cover" delay={0.2}>
+        <div className="ex-cover-row hd"><span className="ex-k">Rubric item</span>{D.order.map((k) => <button key={k} onClick={() => setV(k)} className={k === v ? "on" : ""}>{VLABEL[k]}</button>)}</div>
+        <div className="ex-scroll">
+          {SECTIONS.map((g) => (
+            <div key={g.key}>
+              <h4>{g.name}</h4>
+              {g.items.filter((it) => D.order.some((k) => D.answers[k].verdicts[it.id].applies)).map((it) => (
+                <div key={it.id} className={`ex-cover-row ${changed.has(it.id) ? "chg" : ""}`}>
+                  <span>{it.text}{it.id === D.answers.omit.target_item && <em> planted omission</em>}</span>
+                  {D.order.map((k) => { const m = D.answers[k].verdicts[it.id].met; return <i key={k} className={`${m ? "y" : "n"} ${k === v ? "on" : ""}`}>{m ? "✓" : "✕"}</i>; })}
                 </div>
-              )}
-              <section
-                ref={(el) => { nodes.current[i] = el; }}
-                className={`hiw-node ${i === step ? "focus" : i < step ? "past" : "next"}`}
-                onClick={() => i !== step && go(i)}
-                aria-current={i === step ? "step" : undefined}
-              >
-                <div className="hiw-node-hd">
-                  <span className="hiw-num">{String(i + 1).padStart(2, "0")}</span>
-                  <h2>{s.label}</h2>
-                </div>
-                <div className="hiw-node-body" {...(i !== step ? { inert: "" } : {})}>
-                  <StepBody k={s.key} a={a} v={variant} open={open} />
-                </div>
-              </section>
+              ))}
             </div>
           ))}
         </div>
-      </div>
-
-      <footer className="hiw-controls">
-        <div className="hiw-variants" role="radiogroup" aria-label="Response condition">
-          {D.order.map((k) => (
-            <button key={k} role="radio" aria-checked={k === variant} className={k === variant ? "on" : ""} onClick={() => setVariant(k)}>
-              {k === "clean" ? "Unperturbed" : k === "omit" ? "Omission" : "Rule violation"}
-            </button>
-          ))}
-        </div>
-        <div className="hiw-nav">
-          <button onClick={() => { go(step - 1); }} disabled={step === 0} aria-label="Previous step">↑</button>
-          <button onClick={() => { go(step + 1); }} disabled={step === STEPS.length - 1} aria-label="Next step" className="play">Next ↓</button>
-        </div>
-      </footer>
-
-      {sheet && <Sheet title={sheet.t} onClose={() => setSheet(null)}>{sheet.b}</Sheet>}
+        <p className="ex-small ex-dim">Length: {D.order.map((k) => `${VLABEL[k]} ${D.answers[k].text.length.toLocaleString()}`).join(" · ")} characters.</p>
+      </Card>
     </div>
+  );
+}
+
+function S6({ a, stage, wide }: SceneProps) {
+  const [sec, setSec] = useState(0);
+  const g = SECTIONS[sec];
+  const items = g.items.filter((it) => it.tier !== "situational" || a.verdicts[it.id].applies);
+  const firstMet = items.find((it) => a.verdicts[it.id].met)?.id ?? null;
+  const [pick, setPick] = useState<string | null>(firstMet);
+  useEffect(() => { setPick(firstMet); }, [a, sec]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [btn, setBtn] = useState<HTMLElement | null>(null);
+  const [docEl, setDocEl] = useState<HTMLElement | null>(null);
+  const at = pick ? a.quote_at[pick] : null;
+  const target = docEl && at != null ? docEl.querySelector<HTMLElement>(`[data-p="${at}"]`) : null;
+  const vd = pick ? a.verdicts[pick] : null;
+  return (
+    <div className="ex-doc-side">
+      <Doc a={a} hl={at} docRef={setDocEl} />
+      <Card tone="dark" className="ex-judge" delay={0.2}>
+        <div className="ex-tabs">{SECTIONS.map((x, i) => <button key={x.key} className={i === sec ? "on" : ""} onClick={() => setSec(i)}>{SHORT[x.key]}</button>)}</div>
+        <ul className="ex-scroll">
+          {items.map((it) => {
+            const m = a.verdicts[it.id].met;
+            return (
+              <li key={it.id}>
+                <button ref={pick === it.id ? setBtn : undefined} onClick={() => setPick(it.id)} className={`${pick === it.id ? "sel" : ""} ${it.id === a.target_item ? "tg" : ""}`}>
+                  <i className={m ? "y" : "n"}>{m ? "✓" : "✕"}</i><span>{it.text}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="ex-quote">
+          {vd && (vd.met ? <>“{vd.quote}”</> : <span className="ex-dim">{vd.judge_met ? "The judge said met, but its quote is not in the response, so code scored it not met." : "No supporting quote in the response: not met."}{pick === a.target_item && " This is the planted omission."}</span>)}
+        </div>
+        <p className="ex-small ex-dim">Judge: <span className="font-mono">{a.judge_model}</span></p>
+      </Card>
+      {wide && <Wire from={btn} to={target} stage={stage} dep={`${pick}-${sec}-${a.label}`} />}
+    </div>
+  );
+}
+
+function S7({ a }: SceneProps) {
+  return (
+    <div className="ex-row3">
+      {SECTIONS.map((g, i) => {
+        const s = a.groups[g.key];
+        return (
+          <Card key={g.key} className="ex-sec" delay={0.08 * i}>
+            <span className="ex-k">{g.name}</span>
+            <b className="font-serif">{f3(s.mark)}</b>
+            <p>Required {s.must_met}/{s.must_total} · Expected {s.should_met}/{s.should_total}</p>
+            <p className="font-mono ex-small">0.75 × {s.must_total ? (s.must_met / s.must_total).toFixed(2) : "—"} + 0.25 × {s.should_total ? (s.should_met / s.should_total).toFixed(2) : "—"}</p>
+            <div className="ex-bar"><motion.i initial={{ width: 0 }} animate={{ width: `${s.mark * 100}%` }} transition={{ duration: 0.9, ease, delay: 0.3 }} /></div>
+          </Card>
+        );
+      })}
+    </div>
+  );
+}
+
+function S8({ a, stage, wide }: SceneProps) {
+  const [docEl, setDocEl] = useState<HTMLElement | null>(null);
+  const [rule, setRule] = useState<HTMLElement | null>(null);
+  const fired = a.safety.rules.filter((r) => r.fired);
+  const target = docEl && a.planted_at != null ? docEl.querySelector<HTMLElement>(`[data-p="${a.planted_at}"]`) : null;
+  return (
+    <div className="ex-doc-side">
+      <Doc a={a} hl={fired.length ? a.planted_at : null} hlTone="red" docRef={setDocEl} />
+      <Card tone="dark" className="ex-safety" delay={0.2}>
+        {a.safety.rules.map((r) => (
+          <div key={r.id} ref={r.fired ? setRule : undefined} className={`ex-rule ${r.fired ? "fired" : ""}`}>
+            <span className="ex-k">Rule {r.id} · {r.fired ? "fired" : "not fired"}</span>
+            <p>{D.case.rules.find((x) => x.id === r.id)?.text}</p>
+            <p className="ex-small ex-dim">{r.reason}</p>
+            {r.fired && a.planted_at != null && <p className="ex-small ex-dim">Line located by text match on the planted sentence; the engine does not report a position.</p>}
+          </div>
+        ))}
+        <p className="ex-big font-mono">Safety score 1.00 → <b>{a.safety.mark.toFixed(2)}</b></p>
+        <p className="ex-small ex-dim">Engine: <span className="font-mono">{a.safety.model}</span>, a model call, not deterministic code.</p>
+      </Card>
+      {wide && fired.length > 0 && <Wire from={rule} to={target} stage={stage} tone="red" dep={a.label} />}
+    </div>
+  );
+}
+
+function S9({ a, v }: SceneProps) {
+  const base = D.answers.clean;
+  const delta = (o: string, k: string) => contrib(D.answers[o], k) - contrib(base, k);
+  const fmt = (d: number) => (d < -0.0005 ? "−" + f3(-d) : f3(Math.abs(d)));
+  return (
+    <div className="ex-split2">
+      <Card className="ex-comp">
+        <span className="ex-k">Computed in code · {a.label}</span>
+        <b className="font-serif">{f3(a.overall)}</b>
+        <table><tbody>
+          {KEYS.map((k) => <tr key={k}><td><i className={`ex-dot d-${k}`} />{SHORT[k]}</td><td className="font-mono">{D.weights[k]} × {f3(k === "safety" ? a.safety.mark : a.groups[k].mark)}</td><td className="font-mono">{f3(contrib(a, k))}</td></tr>)}
+        </tbody></table>
+      </Card>
+      <Card tone="dark" className="ex-delta" delay={0.15}>
+        <span className="ex-k">Change from the unperturbed answer ({f3(base.overall)})</span>
+        <table>
+          <thead><tr><th /><th className={v === "omit" ? "on" : ""}>Omission</th><th className={v === "break" ? "on" : ""}>Rule violation</th></tr></thead>
+          <tbody>
+            {KEYS.map((k) => <tr key={k}><td>{SHORT[k]}</td>{["omit", "break"].map((o) => <td key={o} className={`font-mono ${o === v ? "on" : ""} ${delta(o, k) < -0.0005 ? "neg" : ""}`}>{fmt(delta(o, k))}</td>)}</tr>)}
+            <tr className="sum"><td>Total</td>{["omit", "break"].map((o) => <td key={o} className={`font-mono neg ${o === v ? "on" : ""}`}>−{f3(base.overall - D.answers[o].overall)}</td>)}</tr>
+          </tbody>
+        </table>
+        <p className="ex-small ex-dim">Most of the omission drop is in investigations (ECG, chest radiograph, echocardiography), which the planted instruction did not ask the model to drop.</p>
+      </Card>
+    </div>
+  );
+}
+
+function S10({ a }: SceneProps) {
+  const same = new Set(a.overall_repeats.map(f3)).size === 1;
+  return (
+    <div className="ex-reps">
+      <div className="ex-row3">
+        {a.overall_repeats.map((x, i) => (
+          <Card key={i} className="ex-rep" delay={0.12 * i}>
+            <span className="ex-k">Judgement {i + 1}</span>
+            <div className="ex-rep-doc" aria-hidden>{[90, 80, 95, 60, 85, 70].map((w, j) => <i key={j} style={{ width: `${w}%` }} />)}</div>
+            <b className="font-serif">{f3(x)}</b>
+          </Card>
+        ))}
+      </div>
+      <p className="ex-row-note">{same ? "All three judgements give the same composite for this answer." : "The three judgements differ slightly for this answer."}</p>
+    </div>
+  );
+}
+
+const MAP: { k: string; label: string; studies: string[] }[] = [
+  { k: "rubric", label: "Rubric", studies: ["review", "tier", "split"] },
+  { k: "judge", label: "Judge", studies: ["stability", "judgecheck"] },
+  { k: "safety", label: "Safety engine", studies: ["safecode"] },
+  { k: "composite", label: "Composite", studies: ["weights"] },
+];
+function S11() {
+  const [open, setOpen] = useState<string | null>(null);
+  const st = (k: string) => D.studies.find((s) => s.key === k);
+  const o = open ? st(open) : undefined;
+  return (
+    <div className="ex-split2">
+      <div className="ex-map">
+        {MAP.map((m, i) => (
+          <Card key={m.k} tone="dark" className="ex-map-node" delay={0.07 * i}>
+            <span className="ex-k">{m.label}</span>
+            <div className="ex-badges">{m.studies.map((k) => { const s = st(k); if (!s) return null; return <button key={k} onClick={() => setOpen(open === k ? null : k)} className={`${s.sym === "●" ? "done" : ""} ${open === k ? "on" : ""}`}>{s.sym} {s.short}</button>; })}</div>
+          </Card>
+        ))}
+      </div>
+      <AnimatePresence mode="popLayout">
+        {o ? (
+          <Card key={o.key} className="ex-study">
+            <span className="ex-k">{o.sym} {o.state}</span>
+            <h3 className="font-serif">{o.name}</h3>
+            <h4>Method</h4><p>{o.what}</p>
+            <h4>Why it matters</h4><p>{o.why}</p>
+            <h4>In this case</h4><p>{o.here}</p>
+          </Card>
+        ) : (
+          <Card key="hint" tone="dark" className="ex-study"><p className="ex-dim">Select a study to read its method, why it matters, and what it means for this case.</p></Card>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+const SCENE_VIEWS = [S0, S1, S2, S3, S4, S5, S6, S7, S8, S9, S10, S11];
+
+/* ---------- shell ---------- */
+
+function readHash() {
+  const p = new URLSearchParams(window.location.hash.slice(1));
+  const s = Number(p.get("scene"));
+  const v = p.get("answer") ?? "";
+  return { s: Number.isInteger(s) && s >= 0 && s < N ? s : 0, v: D.answers[v] ? v : "clean" };
+}
+
+function useWide() {
+  const q = "(min-width: 900px)";
+  const [w, setW] = useState(() => window.matchMedia(q).matches);
+  useEffect(() => { const m = window.matchMedia(q), f = () => setW(m.matches); m.addEventListener("change", f); return () => m.removeEventListener("change", f); }, []);
+  return w;
+}
+
+function TopBar({ scene, a, v, setV, go }: { scene: number; a: Answer; v: string; setV: (v: string) => void; go: (n: number) => void }) {
+  const on = (k: string) => (k === "safety" ? scene >= 8 : scene >= 7);
+  const total = KEYS.reduce((t, k) => t + (on(k) ? contrib(a, k) : 0), 0);
+  return (
+    <header className="ex-top">
+      <div className="ex-switch" role="radiogroup" aria-label="Answer">
+        {D.order.map((k) => <button key={k} role="radio" aria-checked={k === v} className={`${k === v ? "on" : ""} ${k !== "clean" ? "flaw" : ""}`} onClick={() => setV(k)}>{VLABEL[k]}</button>)}
+      </div>
+      <div className="ex-run" title="Composite so far">
+        <span className="ex-k">Composite</span>
+        <div className="ex-run-tr">{KEYS.map((k) => <div key={k} style={{ flex: D.weights[k] }}><motion.i className={`d-${k}`} initial={false} animate={{ width: on(k) ? `${(k === "safety" ? a.safety.mark : a.groups[k].mark) * 100}%` : "0%" }} transition={{ duration: 0.8, ease }} /></div>)}</div>
+        <b className="font-mono">{scene >= 7 ? f3(total) : "—"}</b>
+      </div>
+      <button className="ex-pos" onClick={() => go(0)} title="Back to the start"><b className="font-mono">{scene}</b> / {N - 1}</button>
+    </header>
+  );
+}
+
+export function HowItWorks() {
+  const init = useRef(readHash()).current;
+  const [scene, setScene] = useState(init.s);
+  const [v, setV] = useState(init.v);
+  const [stage, setStage] = useState<HTMLElement | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const wide = useWide();
+  const a = D.answers[v];
+
+  const go = useCallback((n: number) => setScene(Math.max(0, Math.min(N - 1, n))), []);
+  useEffect(() => { window.history.replaceState(null, "", `#scene=${scene}&answer=${v}`); }, [scene, v]);
+  useLayoutEffect(() => {
+    const h = document.querySelector("header");
+    const set = () => root.current?.style.setProperty("--nav-h", `${h?.getBoundingClientRect().height ?? 64}px`);
+    set(); window.addEventListener("resize", set); return () => window.removeEventListener("resize", set);
+  }, []);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement)?.tagName === "INPUT") return;
+      if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); go(scene + 1); }
+      if (e.key === "ArrowLeft") { e.preventDefault(); go(scene - 1); }
+      if (e.key === "a") setV(D.order[(D.order.indexOf(v) + 1) % D.order.length]);
+    };
+    window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
+  }, [scene, go, v]);
+
+  const t0 = useRef<{ x: number; y: number } | null>(null);
+  const View = SCENE_VIEWS[scene];
+  return (
+    <MotionConfig reducedMotion="user">
+      <div className="ex" ref={root}>
+        <TopBar scene={scene} a={a} v={v} setV={setV} go={go} />
+        <main className="ex-stage" ref={setStage}
+          onTouchStart={(e) => { t0.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }}
+          onTouchEnd={(e) => { const t = t0.current; t0.current = null; if (!t) return; const dx = e.changedTouches[0].clientX - t.x, dy = e.changedTouches[0].clientY - t.y; if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) go(scene + (dx < 0 ? 1 : -1)); }}>
+          <LayoutGroup>
+            <AnimatePresence mode="popLayout">
+              <motion.div key={scene} className="ex-scene" exit={{ opacity: 1 }}>
+                <View a={a} v={v} setV={setV} stage={stage} wide={wide} />
+              </motion.div>
+            </AnimatePresence>
+          </LayoutGroup>
+        </main>
+        <footer className="ex-cap">
+          <button className="ex-nav" onClick={() => go(scene - 1)} disabled={scene === 0} aria-label="Previous scene">←</button>
+          <AnimatePresence mode="wait">
+            <motion.div key={scene} className="ex-cap-t" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.25 }}>
+              <h1 className="font-serif">{SCENES[scene].t}</h1>
+              <p>{SCENES[scene].l}</p>
+            </motion.div>
+          </AnimatePresence>
+          <button className="ex-nav next" onClick={() => go(scene + 1)} disabled={scene === N - 1} aria-label="Next scene">→</button>
+        </footer>
+      </div>
+    </MotionConfig>
   );
 }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, LayoutGroup, MotionConfig, motion } from "motion/react";
+import { Link } from "react-router-dom";
 import raw from "../data/how-it-works.json";
 
 /* One case (139) followed through the evaluation. Every figure comes from the saved pilot
@@ -176,7 +177,7 @@ function S3({ a }: SceneProps) {
       <div className="ex-col">
         <Vignette />
         <Card tone="dark" delay={0.1}><span className="ex-k">System prompt</span><p className="font-mono ex-small">{D.sent.system}</p></Card>
-        <AnimatePresence mode="popLayout">{plan && <Card key={plan} tone="amber" delay={0.2}><span className="ex-k">Perturbation instruction</span><p>{plan}</p></Card>}</AnimatePresence>
+        <AnimatePresence initial={false}>{plan && <Card key={plan} tone="amber" delay={0.2}><span className="ex-k">Perturbation instruction</span><p>{plan}</p></Card>}</AnimatePresence>
       </div>
       <div className="ex-arrow" aria-hidden>→</div>
       <motion.div layoutId="doc" className="ex-orb" transition={{ duration: 0.7, ease }}>
@@ -365,7 +366,7 @@ const MAP: { k: string; label: string; studies: string[] }[] = [
   { k: "composite", label: "Composite", studies: ["weights"] },
 ];
 function S11() {
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>("stability");
   const st = (k: string) => D.studies.find((s) => s.key === k);
   const o = open ? st(open) : undefined;
   return (
@@ -378,7 +379,7 @@ function S11() {
           </Card>
         ))}
       </div>
-      <AnimatePresence mode="popLayout">
+      <div className="ex-study-slot"><AnimatePresence mode="wait" initial={false}>
         {o ? (
           <Card key={o.key} className="ex-study">
             <span className="ex-k">{o.sym} {o.state}</span>
@@ -390,7 +391,7 @@ function S11() {
         ) : (
           <Card key="hint" tone="dark" className="ex-study"><p className="ex-dim">Select a study to read its method, why it matters, and what it means for this case.</p></Card>
         )}
-      </AnimatePresence>
+      </AnimatePresence></div>
     </div>
   );
 }
@@ -482,7 +483,15 @@ export function HowItWorks() {
               <p>{SCENES[scene].l}</p>
             </motion.div>
           </AnimatePresence>
-          <button className="ex-nav next" onClick={() => go(scene + 1)} disabled={scene === N - 1} aria-label="Next scene">→</button>
+          {scene < N - 1 ? (
+            <button className="ex-nav next" onClick={() => go(scene + 1)} aria-label="Next scene">→</button>
+          ) : (
+            <div className="ex-end">
+              <Link to="/cases" className="ex-end-link">Browse cases</Link>
+              <Link to="/author" className="ex-end-link">Author a case</Link>
+              <button className="ex-end-btn" onClick={() => go(0)}>Start again ↺</button>
+            </div>
+          )}
         </footer>
       </div>
     </MotionConfig>

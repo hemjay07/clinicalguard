@@ -447,6 +447,15 @@ function S11({ a }: SceneProps) {
   );
 }
 
+/* Scene change, after the Inspora reference "Interactive folding rooms": the
+   next scene arrives from the direction of travel on the same surface, with one
+   slow ease-in-out, instead of cutting or fading in place. */
+const PUSH = {
+  enter: (d: number) => ({ opacity: 1, x: 56 * d, scale: 0.985 }),
+  center: { opacity: 1, x: 0, scale: 1, transition: { duration: 0.5, ease: [0.65, 0, 0.35, 1] } },
+  exit: (d: number) => ({ opacity: 0, x: -32 * d, scale: 0.985, transition: { duration: 0.15, ease: [0.4, 0, 1, 1] } }),
+};
+
 const SCENE_VIEWS = [S0, S1, S2, S3, S4, S5, S6, S7, S8, S9, S10, S11];
 
 /* ---------- shell ---------- */
@@ -492,7 +501,8 @@ export function HowItWorks() {
   const wide = useWide();
   const a = D.answers[v];
 
-  const go = useCallback((n: number) => setScene(Math.max(0, Math.min(N - 1, n))), []);
+  const [dir, setDir] = useState(1);
+  const go = useCallback((n: number) => setScene((s) => { const t = Math.max(0, Math.min(N - 1, n)); setDir(t >= s ? 1 : -1); return t; }), []);
   useEffect(() => { window.history.replaceState(null, "", `#scene=${scene}&answer=${v}`); }, [scene, v]);
   useLayoutEffect(() => {
     const h = document.querySelector("header");
@@ -519,8 +529,8 @@ export function HowItWorks() {
           onTouchStart={(e) => { t0.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }}
           onTouchEnd={(e) => { const t = t0.current; t0.current = null; if (!t) return; const dx = e.changedTouches[0].clientX - t.x, dy = e.changedTouches[0].clientY - t.y; if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) go(scene + (dx < 0 ? 1 : -1)); }}>
           <LayoutGroup>
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.div key={scene} className="ex-scene" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { duration: 0.2 } }} exit={{ opacity: 0, y: -8, transition: { duration: 0.18, ease: "easeIn" } }}>
+            <AnimatePresence mode="wait" initial={false} custom={dir}>
+              <motion.div key={scene} className="ex-scene" custom={dir} variants={PUSH} initial="enter" animate="center" exit="exit">
                 <View a={a} v={v} setV={setV} stage={stage} wide={wide} />
               </motion.div>
             </AnimatePresence>

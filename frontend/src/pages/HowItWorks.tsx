@@ -467,8 +467,8 @@ export function HowItWorks() {
           onTouchStart={(e) => { t0.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }}
           onTouchEnd={(e) => { const t = t0.current; t0.current = null; if (!t) return; const dx = e.changedTouches[0].clientX - t.x, dy = e.changedTouches[0].clientY - t.y; if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) go(scene + (dx < 0 ? 1 : -1)); }}>
           <LayoutGroup>
-            <AnimatePresence mode="popLayout">
-              <motion.div key={scene} className="ex-scene" exit={{ opacity: 1 }}>
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div key={scene} className="ex-scene" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { duration: 0.2 } }} exit={{ opacity: 0, y: -8, transition: { duration: 0.18, ease: "easeIn" } }}>
                 <View a={a} v={v} setV={setV} stage={stage} wide={wide} />
               </motion.div>
             </AnimatePresence>

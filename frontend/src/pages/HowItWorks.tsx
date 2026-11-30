@@ -44,7 +44,7 @@ const SCENES = [
   { t: "The safety rules check the response", l: "A separate model call checks each rule. Each fired rule subtracts 0.5 from the safety score. No fired rule does not establish safety." },
   { t: "The composite, and where each drop comes from", l: "Code adds four weighted parts. The change from the unperturbed answer is broken down by part." },
   { t: "The same response, judged three times", l: "Judge stability: identical inputs, three independent judge calls." },
-  { t: "Validation status", l: "Each component carries the study that would validate it. ● complete · ◐ partial · ○ not yet run." },
+  { t: "The whole method, and what is validated", l: "Every part on one map, with this answer\u2019s figures. Each mark is the study behind that part: ● complete · ◐ partial · ○ not yet run." },
 ];
 const N = SCENES.length;
 
@@ -359,25 +359,76 @@ function S10({ a }: SceneProps) {
   );
 }
 
-const MAP: { k: string; label: string; studies: string[] }[] = [
-  { k: "rubric", label: "Rubric", studies: ["review", "tier", "split"] },
-  { k: "judge", label: "Judge", studies: ["stability", "judgecheck"] },
-  { k: "safety", label: "Safety engine", studies: ["safecode"] },
-  { k: "composite", label: "Composite", studies: ["weights"] },
+const NODES = [
+  { k: "rubric", label: "Rubric", c: 1, r: 1, studies: ["review", "tier", "split"] },
+  { k: "vignette", label: "Vignette", c: 1, r: 2, studies: [] },
+  { k: "rules", label: "Safety rules", c: 1, r: 3, studies: [] },
+  { k: "model", label: "Model", c: 2, r: 2, studies: [] },
+  { k: "response", label: "Response", c: 3, r: 2, studies: [] },
+  { k: "judge", label: "Judge", c: 4, r: 1, studies: ["stability", "judgecheck"] },
+  { k: "safety", label: "Safety engine", c: 4, r: 3, studies: ["safecode"] },
+  { k: "composite", label: "Composite", c: 5, r: 2, studies: ["weights"] },
 ];
-function S11() {
+const EDGES = [["rubric", "judge"], ["vignette", "model"], ["model", "response"], ["response", "judge"], ["response", "safety"], ["rules", "safety"], ["judge", "composite"], ["safety", "composite"]];
+
+function nodeFigure(k: string, a: Answer): ReactNode {
+  switch (k) {
+    case "rubric": return <>{ALL.length} items · 3 tiers</>;
+    case "vignette": return <>Case {D.case.id}</>;
+    case "rules": return <>{D.case.rules.length} contraindications</>;
+    case "model": return <span className="font-mono">{a.model.replace(/-(\d{4}-\d{2}-\d{2})$/, " $1")}</span>;
+    case "response": return <>{a.text.length.toLocaleString()} characters{a.planted ? " · planted line" : a.target_item ? " · item omitted" : ""}</>;
+    case "judge": return <span className="ex-node-rows">{SECTIONS.map((g) => <span key={g.key}><i className={`ex-dot d-${g.key}`} />{SHORT[g.key]} <b className="font-mono">{a.groups[g.key].mark.toFixed(2)}</b></span>)}</span>;
+    case "safety": return <><b className="font-mono">{a.safety.mark.toFixed(2)}</b> · {a.safety.rules.some((r) => r.fired) ? "R" + a.safety.rules.filter((r) => r.fired).map((r) => r.id).join(", R") + " fired" : "no rule fired"}</>;
+    case "composite": return <b className="font-serif ex-node-big">{f3(a.overall)}</b>;
+  }
+  return null;
+}
+
+function MapEdges({ els, box, dep }: { els: Record<string, HTMLElement | null>; box: HTMLElement | null; dep: unknown }) {
+  const [paths, setPaths] = useState<string[]>([]);
+  useEffect(() => {
+    const draw = () => {
+      if (!box) return;
+      const s = box.getBoundingClientRect();
+      setPaths(EDGES.flatMap(([f, t]) => {
+        const a = els[f]?.getBoundingClientRect(), b = els[t]?.getBoundingClientRect();
+        if (!a || !b) return [];
+        const x1 = a.right - s.left, y1 = a.top + a.height / 2 - s.top, x2 = b.left - s.left, y2 = b.top + b.height / 2 - s.top;
+        const k = Math.max(30, (x2 - x1) / 2);
+        return [`M${x1},${y1} C${x1 + k},${y1} ${x2 - k},${y2} ${x2},${y2}`];
+      }));
+    };
+    const t = setTimeout(draw, 700);
+    window.addEventListener("resize", draw);
+    return () => { clearTimeout(t); window.removeEventListener("resize", draw); };
+  }, [els, box, dep]);
+  return (
+    <svg className="ex-wires" aria-hidden>
+      {paths.map((d, i) => <motion.path key={d} d={d} className="ex-wire ex-wire-mint ex-wire-thin" initial={{ pathLength: 0, opacity: 0 }} animate={{ pathLength: 1, opacity: 1 }} transition={{ duration: 0.6, ease, delay: 0.05 * i }} />)}
+    </svg>
+  );
+}
+
+function S11({ a }: SceneProps) {
   const [open, setOpen] = useState<string | null>("stability");
+  const [box, setBox] = useState<HTMLElement | null>(null);
+  const [els, setEls] = useState<Record<string, HTMLElement | null>>({});
+  const reg = useCallback((k: string) => (el: HTMLDivElement | null) => setEls((m) => (m[k] === el ? m : { ...m, [k]: el })), []);
   const st = (k: string) => D.studies.find((s) => s.key === k);
   const o = open ? st(open) : undefined;
   return (
-    <div className="ex-split2">
-      <div className="ex-map">
-        {MAP.map((m, i) => (
-          <Card key={m.k} tone="dark" className="ex-map-node" delay={0.07 * i}>
-            <span className="ex-k">{m.label}</span>
-            <div className="ex-badges">{m.studies.map((k) => { const s = st(k); if (!s) return null; return <button key={k} onClick={() => setOpen(open === k ? null : k)} className={`${s.sym === "●" ? "done" : ""} ${open === k ? "on" : ""}`}>{s.sym} {s.short}</button>; })}</div>
-          </Card>
+    <div className="ex-end-map">
+      <div className="ex-pipe" ref={setBox}>
+        {NODES.map((n, i) => (
+          <motion.div key={n.k} ref={reg(n.k)} className={`ex-node n-${n.k}`} style={{ gridColumn: n.c, gridRow: n.r }}
+            initial={{ opacity: 0, scale: 1.35, filter: "blur(10px)" }} animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }} transition={{ duration: 0.55, ease, delay: 0.06 * i }}>
+            <span className="ex-k">{n.label}</span>
+            <div className="ex-node-fig">{nodeFigure(n.k, a)}</div>
+            {n.studies.length > 0 && <div className="ex-badges">{n.studies.map((k) => { const s = st(k); if (!s) return null; return <button key={k} onClick={() => setOpen(open === k ? null : k)} className={`${s.sym === "●" ? "done" : ""} ${open === k ? "on" : ""}`}>{s.sym} {s.short}</button>; })}</div>}
+          </motion.div>
         ))}
+        <MapEdges els={els} box={box} dep={a.label} />
       </div>
       <div className="ex-study-slot"><AnimatePresence mode="wait" initial={false}>
         {o ? (
@@ -389,7 +440,7 @@ function S11() {
             <h4>In this case</h4><p>{o.here}</p>
           </Card>
         ) : (
-          <Card key="hint" tone="dark" className="ex-study"><p className="ex-dim">Select a study to read its method, why it matters, and what it means for this case.</p></Card>
+          <Card key="hint" tone="dark" className="ex-study"><p className="ex-dim">Select a mark on the map to read its study.</p></Card>
         )}
       </AnimatePresence></div>
     </div>

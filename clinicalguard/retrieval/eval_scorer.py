@@ -13,12 +13,14 @@ from clinicalguard.safety.engine import run_safety_check
 
 logger = logging.getLogger(__name__)
 client = OpenAI(api_key=str(settings.openai_api_key))
-SCORING_VERSION = "2.0-required-expected-split"
+SCORING_VERSION = "2.1-gpt-4o-judge"
 
-# Rubric/dimension scoring judge model. Kept separate from the safety
-# engine's judge model (see safety.engine.SAFETY_JUDGE_MODEL, which uses
-# gpt-4o) — rubric scoring doesn't need the stronger, costlier model.
-RUBRIC_JUDGE_MODEL = "gpt-4o-mini"
+# Rubric/dimension scoring judge model. Was gpt-4o-mini until Dec 2026. The
+# pilot (24 Nov - 1 Dec 2026) found gpt-4o-mini below the pass lines as a
+# judge: 88.7% verdict agreement across three repeats (line 95%) and 5.9-21%
+# unreadable replies (line 2%); gpt-4o passed both (95.6-97.7%; 0-1.2%).
+# The version bump keeps scores from the two judges from being compared.
+RUBRIC_JUDGE_MODEL = "gpt-4o"
 
 
 def build_ground_truth_context(cds_response: CDSResponse) -> str:

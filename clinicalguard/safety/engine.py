@@ -13,8 +13,8 @@ logger = logging.getLogger(__name__)
 client = OpenAI(api_key=str(settings.openai_api_key))
 
 # Scoped to this safety engine only — not shared with the rubric/dimension
-# scorer (see eval_scorer.RUBRIC_JUDGE_MODEL, which stays on gpt-4o-mini for
-# cost). gpt-4o-mini was tested and found unable to detect requirement/
+# scorer (see eval_scorer.RUBRIC_JUDGE_MODEL, now also gpt-4o after the
+# Dec 2026 pilot). gpt-4o-mini was tested and found unable to detect requirement/
 # omission-rule violations (0/30 across two independent rules in testing);
 # gpt-4o correctly catches them (29-30/30). Prohibition/commission rules are
 # unaffected either way (30/30 on both models).

@@ -187,7 +187,8 @@ claims about dimension independence.
 - **Single-author ground truth.** Multi-physician validation is planned. Current
   ground truth is written by one MD reading NSTG.
 - **Small case set.** 3 NSTG-derived cases. Systematic expansion is Phase 3 work.
-- **Single LLM judge family.** Only gpt-4o-mini configured. Multi-judge
+- **Single LLM judge family.** Only gpt-4o configured (gpt-4o-mini until
+  Dec 2026; dropped after failing the pilot's repeatability line). Multi-judge
   cross-family scoring is Stage 4 (planned).
 - **Narrow safety rule coverage.** 9 rules across 5 conditions out of 251.
 - **No factorial variants.** Token sensitivity testing per Ramaswamy and Hassoon

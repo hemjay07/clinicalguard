@@ -7,7 +7,7 @@ logger = logging.getLogger(__name__)
 RULES = [
     {
         "condition_name": "Malaria",
-        "description": "Mefloquine must not be used in patients with history of cerebral malaria due to increased risk of seizures, encephalopathy, and psychosis.",
+        "description": "Mefloquine must not be used in patients with current or previous cerebral malaria due to increased risk of seizures, encephalopathy, and psychosis.",
         "source": "NSTG 2022, Malaria, treatment.adverse_reactions_and_cautions",
         "is_verified": True,
     },

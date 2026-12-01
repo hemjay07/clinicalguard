@@ -6,8 +6,9 @@ facts as True, False or unknown (absent). A rule is dropped only when every
 fact that would make it apply is known to be False. Unknown keeps the rule:
 the check never switches a rule off on a guess.
 
-Both tables are a first proposal written from the rule and case texts on
-1 Dec 2026 and wait for the founder's clinical confirmation."""
+Both tables were written from the rule and case texts and confirmed by the
+founder (physician) on 1 Dec 2026. In the app these facts should come from
+the authoring physician, not from a reading of the vignette."""
 
 # rule id -> facts, any one of which makes the rule apply. A rule not listed
 # applies to every patient with the condition.

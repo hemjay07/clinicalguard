@@ -19,7 +19,6 @@ const REFERENCE_LINKS = [
   { to: "/conditions", label: "Conditions" },
   { to: "/safety-rules", label: "Safety rules" },
   { to: "/methodology", label: "Methodology" },
-  { to: "/eval-dashboard", label: "Eval dashboard" },
 ];
 
 function desktopLinkClass({ isActive }: { isActive: boolean }) {
@@ -115,7 +114,7 @@ export function NavBar() {
         <div className="hidden flex-1 items-center gap-5 lg:flex">
           {!composing && (
             <>
-              {DO_LINKS.map((l) => (
+              {user && DO_LINKS.map((l) => (
                 <NavLink key={l.to} to={l.to} className={desktopLinkClass}>
                   {l.label}
                 </NavLink>
@@ -217,7 +216,7 @@ export function NavBar() {
               </div>
             </div>
           )}
-          {DO_LINKS.map((l) => (
+          {user && DO_LINKS.map((l) => (
             <NavLink key={l.to} to={l.to} className={mobileLinkClass}>
               {l.label}
             </NavLink>

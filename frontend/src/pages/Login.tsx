@@ -3,7 +3,7 @@
 // magic link is the fallback for anyone without a Google account.
 
 import { useEffect, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../AuthContext";
 import { supabase } from "../supabase";
 import { PageContainer, ErrorBox } from "../components/ui";
@@ -12,7 +12,14 @@ export function Login() {
   const { user, loading } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const from = (location.state as { from?: string } | null)?.from ?? "/author";
+  const sent = (location.state as { from?: string } | null)?.from;
+  const from = sent ?? "/author";
+  // Say why a visitor landed here when a page sent them.
+  const reason = !sent ? null
+    : sent.startsWith("/cases") ? "Sign in to see the cases you have written."
+    : sent.startsWith("/author") ? "Sign in to write a case."
+    : sent.startsWith("/decompose") ? "Sign in to open the rating task."
+    : "Sign in to continue.";
 
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -55,8 +62,12 @@ export function Login() {
     <PageContainer>
       <div className="mx-auto w-full max-w-sm">
         <h1 className="font-serif text-xl font-semibold text-neutral-900">Sign in</h1>
+        {reason && <p className="mt-1 text-sm font-medium text-neutral-700">{reason}</p>}
         <p className="mt-1 text-sm text-neutral-500">
           Identifies you as the author of what you submit. One tap, no account to create.
+        </p>
+        <p className="mt-1 text-sm text-neutral-500">
+          We keep your name, email and the cases you write. <Link to="/privacy" className="text-brand-700 underline underline-offset-2 hover:no-underline">What we keep and why</Link>.
         </p>
 
         <div className="mt-6 space-y-4">

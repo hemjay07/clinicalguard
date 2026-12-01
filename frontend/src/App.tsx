@@ -14,12 +14,14 @@ import { Cases } from "./pages/Cases";
 import { CaseDetail } from "./pages/CaseDetail";
 import { Decompose } from "./pages/Decompose";
 import { Feedback } from "./pages/Feedback";
-import { EvalDashboard } from "./pages/EvalDashboard";
 import { Methodology } from "./pages/Methodology";
 import { About } from "./pages/About";
 import { Spinner, PageContainer } from "./components/ui";
 import { HowItWorks } from "./pages/HowItWorks";
 import { PilotResults } from "./pages/PilotResults";
+import { NotFound } from "./pages/NotFound";
+import { Privacy } from "./pages/Privacy";
+import { SiteFooter } from "./components/SiteFooter";
 
 // Auth-gated (ADR-031): authoring, case browsing (result privacy — an author
 // sees only their own cases), and the decomposition task. Reference material
@@ -32,7 +34,22 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+// Browser tab titles. Longest matching prefix wins; unknown addresses get the site name.
+const TITLES: [string, string][] = [
+  ["/how-it-works", "How one case is scored"], ["/pilot-results", "Pilot results"], ["/methodology", "Methodology"],
+  ["/about", "The framework"], ["/conditions", "Conditions"], ["/safety-rules", "Safety rules"], ["/privacy", "Privacy"],
+  ["/login", "Sign in"], ["/author", "Author a case"], ["/cases", "Cases"], ["/decompose", "Rating task"], ["/feedback", "Feedback"],
+];
+// Full-height tools keep the screen to themselves.
+const NO_FOOTER = ["/how-it-works", "/author/compose"];
+
 function AppRoutes() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    const hit = TITLES.find(([p]) => pathname === p || pathname.startsWith(p + "/"));
+    document.title = hit ? `${hit[1]} · ClinicalGuard` : "ClinicalGuard";
+  }, [pathname]);
+  const footer = !NO_FOOTER.some((p) => pathname.startsWith(p)) && !/^\/cases\/[^/]+\/edit/.test(pathname);
   // Start waking the free-tier backend the moment any page loads, so it's
   // usually warm by the time the user reaches a data page.
   useEffect(() => { warmUpApi(); }, []);
@@ -53,13 +70,16 @@ function AppRoutes() {
           <Route path="/cases/:caseId/edit" element={<RequireAuth><Authoring /></RequireAuth>} />
           <Route path="/decompose" element={<RequireAuth><Decompose /></RequireAuth>} />
           <Route path="/feedback" element={<RequireAuth><Feedback /></RequireAuth>} />
-          <Route path="/eval-dashboard" element={<EvalDashboard />} />
+          <Route path="/eval-dashboard" element={<Navigate to="/pilot-results" replace />} />
+          <Route path="/privacy" element={<Privacy />} />
           <Route path="/methodology" element={<Methodology />} />
           <Route path="/about" element={<About />} />
           <Route path="/how-it-works" element={<HowItWorks />} />
           <Route path="/pilot-results" element={<PilotResults />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
+      {footer && <SiteFooter />}
     </div>
   );
 }

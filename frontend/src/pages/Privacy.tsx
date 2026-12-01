@@ -29,6 +29,7 @@ export function Privacy() {
         <ul className="mt-3 list-disc space-y-1.5 pl-5 text-slate-700">
           <li>When signed in, you see only your own cases. The project's maintainers can see all cases and who wrote them.</li>
           <li>Your name and email are not shown on the public site.</li>
+          <li>Most cases are kept private as a test set, so that AI models cannot be trained on them. A small number may be published as examples, only with the author's agreement.</li>
           <li>The site uses no advertising or analytics trackers. Sign-in is handled by Supabase.</li>
         </ul>
 

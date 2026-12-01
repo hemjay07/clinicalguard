@@ -21,8 +21,16 @@ export function Privacy() {
         <ul className="mt-3 list-disc space-y-1.5 pl-5 text-slate-700">
           <li>Your email identifies you as the author, so you can edit your own cases. We may write to you about a case you submitted.</li>
           <li>Your grade is reported in research only as a count of contributors at each grade.</li>
-          <li>Your cases are used to test AI models. To do that, the text of a case is sent to the providers of the models being tested and of the judge model (at present OpenAI and Anthropic).</li>
+          <li>Your cases are used to test AI models. To do that, the text of a case is sent to the providers of the models being tested and of the judge model (at present OpenAI and Anthropic), under terms that do not allow them to train their models on it.</li>
           <li>If your case is accepted into the study, you are named in the acknowledgements of the research paper. Tell us if you would prefer not to be named.</li>
+        </ul>
+
+        <h2 className="mt-8 text-lg font-semibold text-neutral-900">Your case</h2>
+        <ul className="mt-3 list-disc space-y-1.5 pl-5 text-slate-700">
+          <li>You remain the author of what you write.</li>
+          <li>By submitting a case you allow ClinicalGuard to use it to evaluate AI models and in research. We publish a case only with its author's agreement.</li>
+          <li>A case is accepted into the study when every section is filled in with at least one required item, it is a realistic clinical question with no identifiable patient, and it is not a test entry or a duplicate. Acceptance is a check for completeness. It is not a grade of your clinical judgement.</li>
+          <li>You can ask us to stop using a case. Results already produced with it stay as they are.</li>
         </ul>
 
         <h2 className="mt-8 text-lg font-semibold text-neutral-900">Who can see it</h2>

@@ -20,7 +20,7 @@ Each item is placed in one of three tiers:
 
 No language model writes or edits any part of the reference standard. Each rubric has one author. No rubric has yet been reviewed by a second physician.
 
-Cases are held out. A small number are published as examples and are then no longer used for scoring.
+Cases are held out. A small number are published as examples and are then no longer used for scoring. Access to the held-out cases for research is by request.
 
 ## 3. The judge
 

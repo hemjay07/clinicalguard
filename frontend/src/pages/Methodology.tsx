@@ -84,7 +84,7 @@ export function Methodology() {
         </p>
         <p>
           Cases are held out. A small number are published as examples and are then no longer used
-          for scoring.
+          for scoring. Access to the held-out cases for research is by request.
         </p>
       </Sec>
 

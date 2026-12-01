@@ -93,7 +93,7 @@ export function CaseDetail() {
             Thank you. Your case is submitted.
           </h2>
           <p className="mt-2.5 text-sm leading-relaxed text-neutral-600">
-            You'll be credited in the research paper.
+            If your case is accepted into the study, you'll be named in the acknowledgements of the research paper.
           </p>
           <p className="mt-1 text-sm leading-relaxed text-neutral-500">
             You can edit it any time from your <Link to="/cases" className="text-brand-700 underline underline-offset-2 hover:no-underline">Cases</Link> page.

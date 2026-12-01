@@ -74,7 +74,7 @@ function StartOverlay({ needsCadre, onStart }: {
         {needsCadre && (
           <div className="mt-6">
             <label className="cg-label">Your current cadre</label>
-            <p className="cg-help -mt-0.5 mb-1.5">Asked once. Reported in the paper as the mix of contributing authors.</p>
+            <p className="cg-help -mt-0.5 mb-1.5">Asked once. Reported in the paper as the mix of contributors by grade.</p>
             <select value={cadre} onChange={(e) => setCadre(e.target.value)} className="cg-input w-full">
               <option value="" disabled>Select your cadre…</option>
               {CADRES.map((c) => <option key={c} value={c}>{c}</option>)}

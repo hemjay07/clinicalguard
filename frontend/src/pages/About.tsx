@@ -11,7 +11,7 @@ const GITHUB_URL = "https://github.com/hemjay07/clinicalguard";
 const ADR_URL = `${GITHUB_URL}/tree/main/docs/adr`;
 const BLOG_URL = "https://medium.com/@mujeebopabode07/the-eval-was-wrong-not-the-ai-041869fad2f7";
 const PENDA_URL = "https://www.nature.com/articles/s44360-026-00082-5";
-const NOHARM_URL = "https://arxiv.org/abs/2512.01241";
+const NOHARM_URL = "https://arxiv.org/abs/2512.01241v4";
 
 function Cite({ href, children }: { href: string; children: React.ReactNode }) {
   return (
@@ -73,23 +73,23 @@ export function About() {
         </p>
         <div className="not-prose my-6 grid gap-4 sm:grid-cols-2">
           <div className="rounded-lg border border-neutral-200 bg-white p-5">
-            <div className="font-serif text-3xl font-bold text-neutral-900">~4×</div>
+            <div className="font-serif text-3xl font-bold text-neutral-900">58% vs 22%</div>
             <p className="mt-2 text-sm leading-relaxed text-neutral-600">
               In a 1,469-encounter evaluation across 16 Kenyan primary care clinics, clinicians
-              adopted <strong className="font-semibold text-neutral-900">harmful</strong> AI
-              recommendations at roughly four times the rate of beneficial ones — and ignored
-              beneficial guidance entirely in 25% of encounters.
+              acted on 58% of the tool's <strong className="font-semibold text-neutral-900">harmful</strong> recommendations
+              and 22% of its beneficial ones. In 25% of encounters they continued a potentially
+              harmful course of action despite helpful guidance from the tool.
             </p>
             <p className="mt-2 text-xs text-neutral-400"><Cite href={PENDA_URL}>Korom et al., Nature Health 2026 [1]</Cite></p>
           </div>
           <div className="rounded-lg border border-neutral-200 bg-white p-5">
-            <div className="font-serif text-3xl font-bold text-neutral-900">76.6%</div>
+            <div className="font-serif text-3xl font-bold text-neutral-900">Over 80%</div>
             <p className="mt-2 text-sm leading-relaxed text-neutral-600">
-              Across 12,747 physician annotations, 76.6% of <strong className="font-semibold text-neutral-900">severely
-              harmful</strong> errors in clinical LLM outputs came from omission — what the AI failed
-              to say — not from recommending harmful actions.
+              Across 12,747 expert annotations, errors of omission (what the AI failed to say)
+              accounted for more than 80% of <strong className="font-semibold text-neutral-900">severe</strong> errors
+              in AI-generated clinical recommendations.
             </p>
-            <p className="mt-2 text-xs text-neutral-400"><Cite href={NOHARM_URL}>Wu et al., NOHARM, arXiv:2512.01241 [2]</Cite></p>
+            <p className="mt-2 text-xs text-neutral-400"><Cite href={NOHARM_URL}>Wu et al., NOHARM, arXiv:2512.01241v4 [2]</Cite></p>
           </div>
         </div>
         <p>
@@ -173,8 +173,7 @@ export function About() {
           ))}
         </div>
         <p className="mt-4">
-          The first batch of NSTG-derived cases is being authored now, by contributing physicians
-          alongside the two reviewers.
+          The first batch of NSTG-derived cases is being authored now, by contributing physicians.
         </p>
       </Section>
 
@@ -225,8 +224,8 @@ export function About() {
           <li><strong className="font-semibold text-neutral-900">Methodology contribution</strong> — Experienced contributors propose changes to case structure, scoring dimensions, or workflow itself.</li>
         </ul>
         <p>
-          Contributors receive named credit on the framework, co-authorship on the methodology paper
-          for substantive contributions, and a public artifact for their own clinical AI work.
+          Everyone whose case is accepted into the study is named in the acknowledgements of the
+          research paper.
         </p>
       </Section>
 

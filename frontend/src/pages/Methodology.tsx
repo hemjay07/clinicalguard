@@ -29,8 +29,8 @@ export function Methodology() {
       <header className="py-12">
         <h1 className="font-serif text-4xl font-bold tracking-tight text-neutral-900">Evaluation methodology</h1>
         <p className="prose-measure mt-3 text-lg leading-relaxed text-neutral-600">
-          How ClinicalGuard constructs ground truth, scores clinical AI responses, and what it
-          honestly does and does not claim. Approximately a 10-minute read.
+          How ClinicalGuard constructs ground truth and scores clinical AI responses.
+          Approximately a 10-minute read.
         </p>
       </header>
 
@@ -158,12 +158,6 @@ export function Methodology() {
           <li>A contribution model resource-constrained teams can actually mount — distributed individual contribution rather than coordinated panels.</li>
           <li>Failures that trace to specific guideline provisions, enabling deployment-context evaluation.</li>
           <li>A public corpus of MD-authored cases grounded in Nigerian clinical guidelines.</li>
-        </ul>
-        <p>What it does not claim:</p>
-        <ul className="list-disc space-y-2 pl-6">
-          <li>To be more rigorous than a 29-physician panel.</li>
-          <li>To remove the need for credentialed contributors.</li>
-          <li>To make panel work cheap.</li>
         </ul>
       </Sec>
 

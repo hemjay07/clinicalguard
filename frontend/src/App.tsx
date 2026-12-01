@@ -19,6 +19,7 @@ import { Methodology } from "./pages/Methodology";
 import { About } from "./pages/About";
 import { Spinner, PageContainer } from "./components/ui";
 import { HowItWorks } from "./pages/HowItWorks";
+import { PilotResults } from "./pages/PilotResults";
 
 // Auth-gated (ADR-031): authoring, case browsing (result privacy — an author
 // sees only their own cases), and the decomposition task. Reference material
@@ -56,6 +57,7 @@ function AppRoutes() {
           <Route path="/methodology" element={<Methodology />} />
           <Route path="/about" element={<About />} />
           <Route path="/how-it-works" element={<HowItWorks />} />
+          <Route path="/pilot-results" element={<PilotResults />} />
         </Routes>
       </main>
     </div>

@@ -61,8 +61,19 @@ def read_runs(batch_dir: Path) -> list[dict]:
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
-def usable_cases(db, wanted: str) -> list:
-    """Doctor-authored cases with at least one must-do item. Test rows are left out."""
+# Cases published on the site as examples (/example-cases, 1 Dec 2026). A model may have
+# seen them, so they are no longer used for scoring. Add an id here when a case is published.
+RETIRED_CASE_IDS = frozenset({139, 708})
+
+
+def drop_retired(cases: list, include_retired: bool = False) -> list:
+    """Leave out published example cases unless a run asks for them by flag."""
+    return list(cases) if include_retired else [c for c in cases if c.id not in RETIRED_CASE_IDS]
+
+
+def usable_cases(db, wanted: str, include_retired: bool = False) -> list:
+    """Doctor-authored cases with at least one must-do item. Test rows and retired
+    (published) cases are left out."""
     from clinicalguard.db.models import EvalCase
 
     q = db.query(EvalCase).filter(EvalCase.ground_truth_source.in_(("md_authored_via_ui", "nstg_derived")))
@@ -75,7 +86,7 @@ def usable_cases(db, wanted: str) -> list:
         items = flatten_items(json.loads(c.expected_response))
         if any(it.tier == "required" for it in items):
             out.append(c)
-    return out
+    return drop_retired(out, include_retired)
 
 
 def snapshot_case(case, db, batch_dir: Path) -> dict:
@@ -206,6 +217,7 @@ def main() -> None:
     ap.add_argument("--twin-model", default=TWIN_MODEL, help="the one model that writes the flawed twins")
     ap.add_argument("--dry-run", action="store_true", help="count what would run; calls no model")
     ap.add_argument("--summary-only", action="store_true")
+    ap.add_argument("--include-retired", action="store_true", help="also run published example cases (not valid for scoring a model)")
     a = ap.parse_args()
     batch_dir = ROOT / a.batch
     if a.summary_only:
@@ -218,7 +230,7 @@ def main() -> None:
     models, judges = a.models.split(","), a.judges.split(",")
     db = SessionLocal()
     try:
-        cases = usable_cases(db, a.cases)
+        cases = usable_cases(db, a.cases, a.include_retired)
         n_clean = len(cases) * len(models)
         if a.dry_run:
             print(f"cases usable: {len(cases)} -> ids {[c.id for c in cases]}")

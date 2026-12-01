@@ -87,7 +87,7 @@ npm test
 npm run build
 ```
 
-The backend needs Python 3.11, a PostgreSQL database with the pgvector extension, a Supabase project for sign-in, and OpenAI and Anthropic API keys. The settings it reads are `DATABASE_URL`, `SUPABASE_URL`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` and `OWNER_EMAIL`. Most backend tests need a live database. A full local setup guide is not written yet.
+The backend needs Python 3.11, a PostgreSQL database with the pgvector extension, a Supabase project for sign-in, and OpenAI and Anthropic API keys. The settings it reads are `DATABASE_URL`, `SUPABASE_URL`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` and `OWNER_EMAIL`. Most backend tests need a live database. Step-by-step instructions are in [docs/SETUP.md](docs/SETUP.md).
 
 ## Dataset and licence
 

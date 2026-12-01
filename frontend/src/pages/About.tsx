@@ -1,7 +1,6 @@
-// The framework/research page: everything that used to sit on the landing page
-// ahead of the clinician's task — the three-layer architecture, the research
-// citations, the roadmap. Kept in full for researchers and outreach contacts
-// arriving for the detail; one link away from the clinician's path.
+// The framework page, for researchers and outreach contacts: why the project
+// exists, what it does, where it stands, and how to contribute. The method itself
+// is on /methodology; this page is the argument.
 
 import { Link } from "react-router-dom";
 import { api } from "../api/client";
@@ -9,6 +8,7 @@ import { useFetch } from "../useFetch";
 
 const GITHUB_URL = "https://github.com/hemjay07/clinicalguard";
 const ADR_URL = `${GITHUB_URL}/tree/main/docs/adr`;
+const CONTACT = "mujeebopabode07@gmail.com";
 const BLOG_URL = "https://medium.com/@mujeebopabode07/the-eval-was-wrong-not-the-ai-041869fad2f7";
 const PENDA_URL = "https://www.nature.com/articles/s44360-026-00082-5";
 const NOHARM_URL = "https://arxiv.org/abs/2512.01241v4";
@@ -36,135 +36,113 @@ export function About() {
   const cases = useFetch(() => api.evalCaseCount(), []);
 
   const nConditions = conditions.data ? conditions.data.length : "251";
-  const nSafety = safety.data ? safety.data.length : "9";
+  const nSafety = safety.data ? safety.data.length : "18";
   const nCases = cases.data ? String(cases.data.count) : "…";
 
+  const L = "text-brand-700 underline decoration-neutral-300 underline-offset-2 hover:decoration-brand-700";
+  const B = "font-semibold text-neutral-900";
   return (
     <div className="mx-auto w-full max-w-4xl px-4 pb-16 sm:px-6">
-      <header className="py-10 sm:py-14">
+      <header className="py-12">
         <Link to="/" className="text-sm font-medium text-brand-700 hover:underline">← Back</Link>
         <h1 className="mt-4 font-serif text-4xl font-bold tracking-tight text-neutral-900">The framework</h1>
-        <p className="prose-measure mt-4 text-xl leading-relaxed text-neutral-600">
-          A framework for evaluating clinical AI systems against structured clinical guidelines and
-          deployment-specific rules.
+        <p className="prose-measure mt-3 text-xl leading-relaxed text-neutral-600">
+          ClinicalGuard is an open-source framework for evaluating clinical AI in low- and
+          middle-income countries, piloted on Nigeria's Standard Treatment Guidelines.
         </p>
       </header>
 
-      <nav aria-label="On this page" className="flex flex-wrap items-center gap-x-3 gap-y-1 border-y border-neutral-200 py-3 text-sm text-neutral-500">
+      <nav className="flex flex-wrap gap-x-2 gap-y-1 border-y border-neutral-200 py-3 text-sm text-neutral-500">
         {[
-          ["#why", "Why this matters"],
-          ["#framework", "The framework"],
-          ["#status", "Current status"],
-          ["#roadmap", "Roadmap"],
-          ["#contribute", "How to contribute"],
+          ["#why", "Why it exists"],
+          ["#what", "What it does"],
+          ["#status", "Status"],
+          ["#contribute", "Contribute"],
           ["#resources", "Resources"],
         ].map(([href, label], i) => (
-          <span key={href} className="flex items-center gap-x-3">
-            {i > 0 && <span aria-hidden className="text-neutral-300">·</span>}
+          <span key={href}>
+            {i > 0 && <span className="mr-2 text-neutral-300">·</span>}
             <a href={href} className="hover:text-brand-700">{label}</a>
           </span>
         ))}
       </nav>
 
-      <Section id="why" title="Why this matters">
+      <Section id="why" title="Why it exists">
         <p>
-          Clinical AI is being deployed where the consequences of error are serious. Recent research
-          documents two specific failure modes that most evaluation does not catch.
+          In a setting without deployment data or research infrastructure, a written guideline and
+          a few trained doctors are what you actually have.
+        </p>
+        <p>
+          General competence in medical AI is saturating. The open question is whether that
+          competence is applied correctly in a specific place: under that country's guideline, with
+          the drugs and tests available there. Two recent studies show why this matters.
         </p>
         <div className="not-prose my-6 grid gap-4 sm:grid-cols-2">
           <div className="rounded-lg border border-neutral-200 bg-white p-5">
             <div className="font-serif text-3xl font-bold text-neutral-900">58% vs 22%</div>
             <p className="mt-2 text-sm leading-relaxed text-neutral-600">
               In a 1,469-encounter evaluation across 16 Kenyan primary care clinics, clinicians
-              acted on 58% of the tool's <strong className="font-semibold text-neutral-900">harmful</strong> recommendations
+              acted on 58% of the tool's <strong className={B}>harmful</strong> recommendations
               and 22% of its beneficial ones. In 25% of encounters they continued a potentially
               harmful course of action despite helpful guidance from the tool.
             </p>
-            <p className="mt-2 text-xs text-neutral-400"><Cite href={PENDA_URL}>Korom et al., Nature Health 2026 [1]</Cite></p>
+            <p className="mt-2 text-xs text-neutral-400"><Cite href={PENDA_URL}>Korom et al., Nature Health 2026</Cite></p>
           </div>
           <div className="rounded-lg border border-neutral-200 bg-white p-5">
             <div className="font-serif text-3xl font-bold text-neutral-900">Over 80%</div>
             <p className="mt-2 text-sm leading-relaxed text-neutral-600">
               Across 12,747 expert annotations, errors of omission (what the AI failed to say)
-              accounted for more than 80% of <strong className="font-semibold text-neutral-900">severe</strong> errors
+              accounted for more than 80% of <strong className={B}>severe</strong> errors
               in AI-generated clinical recommendations.
             </p>
-            <p className="mt-2 text-xs text-neutral-400"><Cite href={NOHARM_URL}>Wu et al., NOHARM, arXiv:2512.01241v4 [2]</Cite></p>
+            <p className="mt-2 text-xs text-neutral-400"><Cite href={NOHARM_URL}>Wu et al., NOHARM, arXiv:2512.01241v4</Cite></p>
           </div>
         </div>
         <p>
-          Most clinical AI evaluation today is not designed to catch these failure modes. It either
-          does not exist, uses circular LLM-as-judge approaches that grade models against themselves,
-          or relies on generic benchmarks that test medical knowledge without testing whether the AI
-          follows the specific guidelines a deployment is built on. Physician panel validation is the
-          gold standard but inaccessible to most teams building clinical AI in resource-constrained
-          settings. ClinicalGuard proposes a credible intermediate path: a structured workflow for
-          MD-authored ground truth grounded in specific guidelines, designed to be feasible for teams
-          that cannot afford physician panels.
+          Testing for this has usually needed a large physician panel. NOHARM, the second study
+          above, used 29 physicians. Most teams building clinical AI in low- and middle-income
+          countries cannot assemble one.
         </p>
-        <p className="text-base text-neutral-500">
-          More on why evaluation is the bottleneck for clinical AI:{" "}
-          <Cite href={BLOG_URL}>The eval was wrong, not the AI</Cite>.
+        <p>
+          ClinicalGuard is a way to evaluate credibly with a national guideline and individual
+          physicians working on their own time. Nigeria is the pilot.
+        </p>
+        <p>
+          Evaluation is the foundation. Once you can measure whether an AI meets the local
+          standard, you can start to close the gap.
         </p>
       </Section>
 
-      <Section id="framework" title="The framework">
+      <Section id="what" title="What it does">
         <p>
-          ClinicalGuard is designed around the recognition that clinical AI evaluation requires
-          grounding in three layers: the clinical guidelines being followed, safety rules that
-          augment those guidelines with high-stakes constraints, and the deployment-specific context
-          where the AI actually operates. The framework is built to support all three layers, though
-          current implementation focuses on the first two.
-        </p>
-
-        <div className="not-prose my-6 grid gap-px overflow-hidden rounded-lg border border-neutral-200 bg-neutral-200 text-sm sm:grid-cols-3">
-          {[
-            { n: "1", t: "Guideline layer", s: "Implemented" },
-            { n: "2", t: "Safety layer", s: "Implemented" },
-            { n: "3", t: "Context layer", s: "Roadmapped" },
-          ].map((l) => (
-            <div key={l.n} className="bg-neutral-50 p-4">
-              <div className="font-mono text-xs text-neutral-400">Layer {l.n}</div>
-              <div className="mt-1 font-serif text-base font-semibold text-neutral-900">{l.t}</div>
-              <div className="mt-1 text-xs text-neutral-500">{l.s}</div>
-            </div>
-          ))}
-        </div>
-
-        <p>
-          <strong className="font-semibold text-neutral-900">The guideline layer</strong> ingests
-          structured clinical guidelines into a normalized schema. Findings, treatments,
-          investigations, differentials, complications, and safety signals are extracted into
-          queryable structured data. The first guideline supported is the Nigeria Standard Treatment
-          Guidelines (NSTG 2022), with {nConditions} conditions ingested. The framework's
-          architecture supports other reference-style guidelines (WHO Standard Treatment Guidelines,
-          NICE guidelines, other national treatment guidelines) and is designed to be extended.
+          <strong className={B}>It takes a treatment guideline as structured data.</strong> The
+          first is the Nigerian Standard Treatment Guidelines (2022), with {nConditions} conditions
+          ingested. Another guideline needs only a new adapter.
         </p>
         <p>
-          <strong className="font-semibold text-neutral-900">The safety layer</strong> is a curated
-          set of rules that sits on top of the guideline ingestion, encoding high-stakes constraints
-          the AI should respect — drug contraindications, dangerous combinations, population-specific
-          warnings such as pregnancy, pediatric, or renal impairment. Each rule is traceable to its
-          source provision in the guideline and is reviewed by an MD before activation. The framework
-          currently has {nSafety} active verified safety rules.
+          <strong className={B}>Physicians write the reference standard.</strong> A physician
+          writes a clinical vignette and the rubric (marking scheme) for a correct answer, with the
+          guideline beside them. No language model writes any part of it.
         </p>
         <p>
-          <strong className="font-semibold text-neutral-900">The context layer</strong> grounds
-          evaluation in the institutional constraints real deployments operate within — what drugs
-          are on the formulary, what equipment is available, what protocols the institution mandates.
-          The framework's architecture supports ingestion of these institutional rules and contextual
-          scoring against them. This is the layer that makes evaluation match where the AI actually
-          operates rather than where the guideline author imagined. Implementation of this layer is
-          roadmapped for future work with institutional partners.
+          <strong className={B}>AI answers are scored against it.</strong> A judge model checks
+          each rubric item and must quote the answer to support a verdict. A separate check looks
+          for broken contraindication rules, of which there are {nSafety}, each reviewed by an MD.
+          Code computes the scores.
+        </p>
+        <p>
+          The <Link to="/how-it-works" className={L}>walkthrough</Link> follows one case through
+          every step. The <Link to="/methodology" className={L}>methodology</Link> gives the rules
+          and formulas.
         </p>
       </Section>
 
-      <Section id="status" title="Current status">
+      <Section id="status" title="Status">
         <div className="not-prose grid grid-cols-3 gap-4">
           {[
-            [nConditions, "NSTG conditions ingested"],
-            [nSafety, "Verified safety rules"],
-            [nCases, "Cases authored"],
+            [nConditions, "Guideline conditions ingested"],
+            [nSafety, "MD-reviewed safety rules"],
+            [nCases, "Physician-written cases"],
           ].map(([value, label]) => (
             <div key={label} className="rounded-lg border border-neutral-200 bg-white p-5 text-center">
               <div className="font-serif text-3xl font-bold text-brand-700">{value}</div>
@@ -172,99 +150,54 @@ export function About() {
             </div>
           ))}
         </div>
-        <p className="mt-4">
-          The first batch of NSTG-derived cases is being authored now, by contributing physicians.
-        </p>
-      </Section>
-
-      <Section id="roadmap" title="Roadmap">
-        <div className="not-prose overflow-x-auto">
-          <table className="w-full border-collapse text-[15px]">
-            <thead>
-              <tr className="border-b border-neutral-300 text-left text-xs font-semibold uppercase tracking-wide text-neutral-500">
-                <th className="py-2 pr-4 align-bottom">Phase</th>
-                <th className="py-2 pr-4 align-bottom">Status</th>
-                <th className="py-2 align-bottom">What it is</th>
-              </tr>
-            </thead>
-            <tbody className="align-top text-neutral-700">
-              {[
-                ["Phase B", "In progress", "Case corpus building. Authoring of NSTG-derived eval cases, targeting the first batch of 10 to 15 cases."],
-                ["Phase C", "Next", "Methodology paper. Documents the workflow, the corpus, the design decisions, and the honest limits. Released open-source alongside the framework."],
-                ["Phase D", "After C", "Moderated review pipeline. Review queues and inter-rater agreement tracking on top of the authoring flow. The evaluation dashboard for running cases against AI systems will ship in this phase."],
-                ["Phase E", "Longer term", "Cross-guideline support. Extending the framework to ingest WHO Standard Treatment Guidelines, NICE guidelines, and other national/international guidelines."],
-                ["Context layer", "Pending institutional partner", "The deployment-context grounding layer is roadmapped pending real institutional partnerships. The architecture supports it; the implementation awaits actual deployment contexts to design against."],
-              ].map(([phase, status, what]) => (
-                <tr key={phase} className="border-b border-neutral-200">
-                  <td className="py-3 pr-4 font-medium text-neutral-900 whitespace-nowrap">{phase}</td>
-                  <td className="py-3 pr-4">
-                    <span className={`inline-block rounded-full border px-2 py-0.5 text-xs whitespace-nowrap ${
-                      status === "In progress" ? "border-brand-200 bg-brand-50 text-brand-700"
-                      : status === "Next" || status === "After C" ? "border-neutral-200 bg-neutral-100 text-neutral-600"
-                      : "border-neutral-200 bg-neutral-50 text-neutral-400"
-                    }`}>{status}</span>
-                  </td>
-                  <td className="py-3 leading-relaxed">{what}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Section>
-
-      <Section id="contribute" title="How to contribute">
-        <p>
-          ClinicalGuard's value depends on physicians authoring high-quality evaluation cases
-          grounded in the clinical guidelines they know. Case authoring is open now — you can start
-          from the <Link to="/author" className="text-brand-700 underline decoration-neutral-300 underline-offset-2 hover:decoration-brand-700">authoring page</Link>.
-        </p>
-        <ul className="list-disc space-y-2 pl-6">
-          <li><strong className="font-semibold text-neutral-900">Case authoring</strong> — MDs author evaluation cases for conditions they have clinical expertise in.</li>
-          <li><strong className="font-semibold text-neutral-900">Case review</strong> — MDs independently review cases authored by others, providing second-reviewer validation.</li>
-          <li><strong className="font-semibold text-neutral-900">Methodology contribution</strong> — Experienced contributors propose changes to case structure, scoring dimensions, or workflow itself.</li>
+        <ul className="not-prose mt-6 space-y-2.5 text-[16px] leading-relaxed text-neutral-700">
+          {[
+            ["●", "Case authoring tool, in use by physicians."],
+            ["●", "Method pilot on 16 cases: can the score tell an unaltered answer from one with a planted flaw?", "/pilot-results", "Results"],
+            ["○", "Four validation studies, including physician agreement with the judge and second-physician review of rubrics.", "/methodology#open", "The list"],
+            ["○", "A deployment's own rules (formulary, available tests, local protocols) as a third layer. This needs an institutional partner."],
+            ["○", "A second guideline, from another country."],
+          ].map(([mark, text, to, label]) => (
+            <li key={text} className="flex gap-3">
+              <span className="w-4 flex-none text-brand-700" aria-hidden>{mark}</span>
+              <span>{text}{to && <> <Link to={to} className={L}>{label}</Link>.</>}</span>
+            </li>
+          ))}
         </ul>
+        <p className="text-sm text-neutral-500">● done · ○ not yet run</p>
+      </Section>
+
+      <Section id="contribute" title="Contribute">
         <p>
-          Everyone whose case is accepted into the study is named in the acknowledgements of the
-          research paper.
+          If you are a physician, you can write a case now from the{" "}
+          <Link to="/author" className={L}>authoring page</Link>. Everyone whose case is accepted
+          into the study is named in the acknowledgements of the research paper.
+        </p>
+        <p>
+          The validation studies also need physicians: to review a colleague's rubric, or to
+          rate a sample of the judge's verdicts. If you can help with either, or you work on
+          clinical AI evaluation and want to compare methods, write
+          to <a href={`mailto:${CONTACT}`} className={L}>{CONTACT}</a>.
         </p>
       </Section>
 
       <Section id="resources" title="Resources">
-        <ul className="not-prose space-y-3 text-[15px]">
-          <li>
-            <Link to="/methodology" className="text-brand-700 underline decoration-neutral-300 underline-offset-2 hover:decoration-brand-700">Methodology</Link>
-            <span className="text-neutral-500"> — how cases are framed and authored, the scoring rubric, measured variance, and acknowledged limitations.</span>
-          </li>
-          <li>
-            <Cite href={BLOG_URL}>The eval was wrong, not the AI</Cite>
-            <span className="text-neutral-500"> — why clinical AI evaluation is the constraining problem for safe deployment, and what guideline-grounded evaluation looks like.</span>
-          </li>
-          <li>
-            <Cite href={ADR_URL}>Architecture decisions</Cite>
-            <span className="text-neutral-500"> — all architectural decisions documented as ADRs.</span>
-          </li>
-          <li>
-            <Cite href={GITHUB_URL}>Source code</Cite>
-            <span className="text-neutral-500"> — the framework repository.</span>
-          </li>
-          <li>
-            <Cite href={GITHUB_URL}>Contact</Cite>
-            <span className="text-neutral-500"> — via GitHub (hemjay07).</span>
-          </li>
+        <ul className="space-y-2">
+          <li><Link to="/how-it-works" className={L}>How it works</Link><span className="text-neutral-500">: one case, followed from the vignette to the score.</span></li>
+          <li><Link to="/methodology" className={L}>Methodology</Link><span className="text-neutral-500">: the reference standard, the judge, the scores and the limits.</span></li>
+          <li><Link to="/pilot-results" className={L}>Pilot results</Link><span className="text-neutral-500">: what was tested and the problems found.</span></li>
+          <li><Cite href={BLOG_URL}>The eval was wrong, not the AI</Cite><span className="text-neutral-500">: an essay on why evaluation is the bottleneck for clinical AI.</span></li>
+          <li><Cite href={GITHUB_URL}>Source code</Cite><span className="text-neutral-500"> and <Cite href={ADR_URL}>decision records</Cite>.</span></li>
         </ul>
       </Section>
 
       <footer className="border-t border-neutral-200 pt-8 text-sm text-neutral-500">
-        <div className="mb-3 flex flex-wrap gap-x-4 gap-y-1">
-          <Link to="/methodology" className="hover:text-brand-700">Methodology</Link>
-          <Cite href={GITHUB_URL}>GitHub</Cite>
-          <Cite href={ADR_URL}>ADRs</Cite>
-        </div>
-        <p>MIT License.</p>
+        <p>Code under the MIT License. A research tool for evaluating AI systems. Not for patient care.</p>
         <p className="mt-1">
           Mujeeb Opabode, MD (University of Ibadan, 2025) · Abdulquddus Ajibade, MD (Senior AI
           Engineer at Ciba Health)
         </p>
+        <p className="mt-1">Contact: <a href={`mailto:${CONTACT}`} className="hover:text-brand-700">{CONTACT}</a></p>
       </footer>
     </div>
   );

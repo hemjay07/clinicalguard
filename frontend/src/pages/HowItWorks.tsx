@@ -784,7 +784,7 @@ function Intro({ onStart, onSkip }: { onStart: () => void; onSkip: () => void })
         <span className="ex-k">How ClinicalGuard works</span>
         <h2 className="font-serif">Physicians write the cases. AI answers are scored against them.</h2>
         <p>Follow one real case, acute heart failure, from the physician's vignette to the final score. About two minutes.</p>
-        <p className="ex-small ex-intro-key"><span><i>●</i> done by a physician</span><span><i>○</i> physician review still needed</span></p>
+        <p className="ex-small ex-intro-key"><span><i>●</i> done by a physician</span><span><i className="need">○</i> physician review still needed</span></p>
         <div className="ex-intro-act"><button className="ex-end-btn" onClick={onStart}>Start</button><button className="ex-end-link dk" onClick={onSkip}>Skip to the result</button></div>
       </Card>
     </div>

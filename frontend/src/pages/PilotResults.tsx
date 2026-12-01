@@ -26,11 +26,13 @@ const NOT_CLAIMED = [
   "That the safety check is deterministic. It is a model call.",
 ];
 
-const NEXT = [
-  "Physicians rate a sample of the judge's verdicts, to measure agreement.",
-  "A second physician reviews each rubric.",
-  "Authors record patient facts (pregnancy, diabetes type and so on) so rules apply only where they fit.",
-  "Test whether changing the section weights changes how answers rank.",
+const CONTACT = "mujeebopabode07@gmail.com";
+const mail = (subject: string) => `mailto:${CONTACT}?subject=${encodeURIComponent(subject)}`;
+const NEXT: { text: string; action?: { label: string; href: string } }[] = [
+  { text: "Physicians rate a sample of the judge's verdicts, to measure agreement.", action: { label: "Help rate verdicts", href: mail("ClinicalGuard: rating the judge's verdicts") } },
+  { text: "A second physician reviews each rubric.", action: { label: "Review a rubric", href: mail("ClinicalGuard: reviewing a rubric") } },
+  { text: "Authors record patient facts (pregnancy, diabetes type and so on) so rules apply only where they fit." },
+  { text: "Test whether changing the section weights changes how answers rank." },
 ];
 
 function H2({ children }: { children: string }) {
@@ -93,12 +95,17 @@ export function PilotResults() {
 
       <H2>What comes next</H2>
       <ul className="mt-3 max-w-3xl list-disc space-y-1.5 pl-5 text-slate-700">
-        {NEXT.map((x) => <li key={x}>{x}</li>)}
+        {NEXT.map((x) => (
+          <li key={x.text}>
+            {x.text}
+            {x.action && <> <a href={x.action.href} className="whitespace-nowrap font-medium text-brand-700 hover:underline">{x.action.label} →</a></>}
+          </li>
+        ))}
       </ul>
 
       <p className="mt-8 max-w-3xl text-sm text-slate-600">
-        The first two need physicians. <Link to="/author" className="font-medium text-brand-700 hover:underline">Author a case</Link> or
-        see <Link to="/how-it-works" className="font-medium text-brand-700 hover:underline">how one case is scored</Link>.
+        To add a case of your own, <Link to="/author" className="font-medium text-brand-700 hover:underline">author a case</Link>.
+        To see the method on one case, open <Link to="/how-it-works" className="font-medium text-brand-700 hover:underline">how one case is scored</Link>.
       </p>
     </PageContainer>
   );

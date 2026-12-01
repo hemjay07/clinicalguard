@@ -313,3 +313,4 @@ html {
 @media (max-width:899px) and (max-height:780px) { .ph-map li { min-height:36px; } }
 @media (min-width:900px) { .ex-end-map .ex-study { max-height:calc(100dvh - var(--nav-h,64px) - 330px); } }
 @media (max-width:899px) { .ex-cap p.full, .ex-cap p.ex-phys-line { display:block; -webkit-line-clamp:unset; overflow:visible; } }
+.ex-intro-key i.need { color:#C88A14; }

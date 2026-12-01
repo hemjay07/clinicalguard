@@ -1,126 +1,100 @@
 # ClinicalGuard
 
-An open-source framework for evaluating clinical AI against treatment guidelines, built around a pluggable adapter pattern so any guideline can be plugged in. NSTG 2022 (251 conditions) is the first adapter.
+ClinicalGuard is an open-source framework for evaluating clinical AI in low- and middle-income countries, piloted on Nigeria's Standard Treatment Guidelines.
 
-## What it is
+Physicians write clinical cases and the rubric (marking scheme) for a correct answer. AI answers are then scored against that rubric, item by item, with every verdict traceable to a quote from the answer.
 
-ClinicalGuard evaluates clinical AI systems against structured medical guidelines. It is designed to support any treatment guideline through a pluggable adapter pattern, with NSTG 2022 (251 conditions) as the first adapter dataset.
+**Live:** [clinicalguard.vercel.app](https://clinicalguard.vercel.app) · [How one case is scored](https://clinicalguard.vercel.app/how-it-works) · [Pilot results](https://clinicalguard.vercel.app/pilot-results)
 
-It operates in two modes:
-
-- **CDS mode:** returns guideline-backed recommendations for clinical queries, with citations and proactive safety flags.
-- **Eval mode:** scores AI-generated clinical responses against the guideline across safety adherence, treatment correctness, investigation appropriateness, and completeness.
+ClinicalGuard is a research tool for evaluating AI systems. It is not for patient care.
 
 ## Why it exists
 
-General clinical AI benchmarks like HealthBench evaluate whether a model has broad medical knowledge. ClinicalGuard evaluates something different: whether an AI response conforms to the specific guidelines a deploying organisation has chosen to follow.
+In a setting without deployment data or research infrastructure, a written guideline and a few trained doctors are what you actually have.
 
-A Nigerian hospital deploying a clinical AI agent needs to know whether that agent follows NSTG, not whether it can pass a US medical licensing exam. As frontier models saturate general medical knowledge, the unsaturated question is context conformance: does a model follow the rules of a specific setting, its national guideline, its formulary, its local protocols. ClinicalGuard is built for that question.
+General competence in medical AI is saturating. The open question is whether that competence is applied correctly in a specific place: under that country's guideline, with the drugs and tests available there. Answering it has usually required a large physician panel, which most teams building clinical AI in low- and middle-income countries cannot assemble.
 
-## What ClinicalGuard is not
+ClinicalGuard is a way to evaluate credibly with a national guideline and individual physicians working on their own time. Nigeria is the pilot. The framework takes any guideline through an adapter, so the same method can be tested in other countries.
 
-ClinicalGuard evaluates guideline conformance. It does not evaluate clinical outcomes, longitudinal care decisions, or patient-specific factors that would override a guideline. Strong performance on a ClinicalGuard evaluation does not guarantee good patient outcomes. It means the AI responded in a way consistent with the specified guidelines.
+Evaluation is the foundation. Once you can measure whether an AI meets the local standard, you can start to close the gap.
 
-## Architecture
+## How it works
 
-```mermaid
-graph TD
-    A[Clinical Query] --> B[Hybrid Retrieval]
-    B --> B1[pgvector Semantic Search]
-    B --> B2[BM25 Keyword Search]
-    B1 --> B3[Reciprocal Rank Fusion]
-    B2 --> B3
-    B3 --> C[Top 5 Conditions]
+1. A physician writes the case: a clinical vignette, written the way an exam question is written.
+2. The same physician writes the rubric: what a correct answer must contain, in three tiers (required, expected, situational), across treatment, investigations, and diagnosis and follow-up. The Nigerian Standard Treatment Guidelines sit beside them as they write. No language model writes any part of this reference standard.
+3. A model answers the vignette. It never sees the rubric.
+4. A judge model checks each rubric item. It returns met or not met with a verbatim quote from the answer. Code checks that the quote is really in the answer. If it is not, the item is scored not met.
+5. A separate model call checks contraindication rules written from the guideline and reviewed by an MD. This check is a model call and can vary between runs.
+6. Code computes the scores. Section score = 0.75 × required items met + 0.25 × expected items met. Composite = 0.35 treatment + 0.25 investigations + 0.25 diagnosis and follow-up + 0.15 safety.
 
-    C --> D[CDS Engine]
-    D --> E[CDSResponse\ntreatments, investigations,\ncomplications, safety flags, citations]
+The [walkthrough](https://clinicalguard.vercel.app/how-it-works) follows one real case through every step.
 
-    E --> F{Mode}
+## Status
 
-    F -->|CDS Mode| G[Return to Clinician\nwith proactive safety flags]
+As of 1 December 2026. ● done · ◐ partly done · ○ not yet run
 
-    F -->|Eval Mode| H[Eval Scorer]
-    I[AI Response] --> H
-    H --> H1[LLM-as-Judge\ntreatment correctness\ninvestigation appropriateness\ncompleteness]
-    H --> H2[Safety Rule Engine\nStage 1: pre-filter by condition\nStage 2: batched LLM evaluation]
-    H1 --> J[EvalResult\noverall score + per-dimension\nclaim-level traceability]
-    H2 --> J
+| | |
+|---|---|
+| ● | Case authoring tool, in use: 13 physician-written cases from 9 physicians |
+| ● | 251 conditions from the Nigerian Standard Treatment Guidelines (2022) ingested as structured data |
+| ● | 18 MD-reviewed contraindication rules across 6 conditions |
+| ● | Method pilot on 16 cases: can the score tell an unaltered answer from one with a planted flaw? |
+| ◐ | Judge repeatability: measured in the pilot. Judge validity is not yet measured |
+| ○ | Physicians rating a sample of the judge's verdicts (physician-judge agreement) |
+| ○ | Second-physician review of each rubric |
+| ○ | Inter-rater agreement on rubric tiers |
+| ○ | Sensitivity of the composite to its weights |
 
-    K[(PostgreSQL + pgvector\nNSTG 2022 · 251 conditions)] --> B
-    K --> D
-    K --> H2
-```
+### The pilot in brief
 
-**Foundation:** PostgreSQL with pgvector. Each guideline dataset is ingested through a dataset-specific adapter that maps source data into a generic schema. Adding a new guideline requires only a new adapter. Every architectural decision is documented in `docs/adr/`.
+We planted known flaws in model answers and checked whether the scoring caught them. With gpt-4o as judge:
 
-**Retrieval:** Hybrid search combining pgvector semantic search and BM25 keyword matching, fused with Reciprocal Rank Fusion. HyDE (Hypothetical Document Embeddings) is available as an optional mode for constitutional symptom queries. In testing, HyDE moved Pulmonary Tuberculosis from rank 17 to rank 6 for the query "productive cough, night sweats, weight loss."
+- A required item left out on purpose was marked not met in 39 of 39 judgements (13 cases, 3 repeats each), on answers from OpenAI models and again on answers from Claude.
+- The same item received the same verdict across three repeats 97.7% and 95.6% of the time.
+- A safety rule broken on purpose was caught in 18 of 18 checks (6 answers, 3 repeats each). Two of those six tests are weak.
 
-**Safety engine:** Two-stage evaluation. Stage 1 pre-filters rules by condition, narrowing the full rule set to the relevant subset. Stage 2 sends the relevant rules to an LLM in a single batched call. The rule description is the evaluation criterion, so adding a new rule requires no code changes. Safety detection uses a stronger judge model than the rubric scorer, chosen because weaker models reliably detect prohibited actions (commissions) but miss required-but-absent steps (omissions).
+The pilot tested the scoring method. It did not rank models, and it does not show that the judge agrees with physicians. The [pilot page](https://clinicalguard.vercel.app/pilot-results) lists the problems we found.
 
-**Eval scorer:** Evaluates a response across four dimensions against physician-authored ground truth, with each rubric element tiered required, expected, or situational, and claims traced back to the NSTG source (classified supported, inferrable, unsupported, or contradicted). The scoring layer is under active development: the current focus is making scoring deterministic by decomposing rubric items into atomic, independently-checkable criteria and separating what an LLM judges (which elements a response addressed) from what code computes (the score). See `docs/methodology.md` for the evaluation design, and the ADRs for the decisions behind the redesign.
+## Contribute as a physician
 
-**API and frontend:** REST API and eval dashboard. Phase 3, planned.
+Sign in at [clinicalguard.vercel.app](https://clinicalguard.vercel.app), choose a condition you manage, and write one case with its rubric. Everyone whose case is accepted into the study is named in the acknowledgements of the research paper.
 
-## Current state
+The studies marked ○ above need physicians too: reviewing a colleague's rubric, or rating a sample of the judge's verdicts. Write to us at the address below.
 
-**Phase 1 (Foundation), complete:**
+## Repository
 
-- PostgreSQL with pgvector, Alembic migrations
-- 251 NSTG conditions ingested with findings, treatments, investigations, complications, differentials, prevention measures, and adverse reactions
-- Hybrid retrieval pipeline with HyDE support
+| Path | What it holds |
+|---|---|
+| `frontend/` | The web app: case authoring, the walkthrough, reference pages (React, Vite) |
+| `clinicalguard/api/` | The API the web app uses (FastAPI) |
+| `clinicalguard/retrieval/item_scorer.py` | The rubric scorer used in the pilot |
+| `clinicalguard/safety/` | Contraindication rules and the safety check |
+| `clinicalguard/evaluation/` | Scripts that generate model answers and run the pilot |
+| `clinicalguard/ingestion/` | The guideline adapter: maps a guideline dataset into the common schema |
+| `docs/adr/` | Decision records, in the order the decisions were made |
+| `docs/methodology.md` | The evaluation method |
 
-**Phase 2 (Intelligence), in progress:**
+The project began as a guideline retrieval system. That code is still under `clinicalguard/retrieval/` and is not part of the evaluation path.
 
-- CDS response structure with citations and safety flags
-- Two-stage safety rule engine with verified NSTG-grounded rules, each rule sourced to a guideline reference
-- Eval scorer across four dimensions with required/expected/situational tiering and claim-level traceability
-- A growing set of physician-authored eval cases, authored and reviewed by clinicians through the authoring UI
-- Scoring methodology under active redesign toward deterministic, atomic-criterion scoring (see Methodology and ADRs)
+## Running it
 
-**Phase 3 (Benchmark), planned:**
-
-Retrieval benchmarking, contextual scoring, regression-detection CI gates, and the eval dashboard.
-
-## Methodology
-
-Evaluation design, ground-truth construction, scoring approach, measured variance, and acknowledged limitations are documented in [docs/methodology.md](docs/methodology.md). The methodology is evolving as the scoring layer is redesigned; the ADRs in `docs/adr/` record each decision and the reasoning behind it.
-
-## Getting started
+The frontend builds and its tests run with no credentials:
 
 ```bash
-git clone https://github.com/hemjay07/clinicalguard.git
-cd clinicalguard
-python3.11 -m venv .venv
-source .venv/bin/activate
-pip install -e ".[dev]"
+cd frontend
+npm ci
+npm test
+npm run build
 ```
 
-Copy `.env.example` to `.env` and fill in your credentials:
+The backend needs Python 3.11, a PostgreSQL database with the pgvector extension, a Supabase project for sign-in, and OpenAI and Anthropic API keys. The settings it reads are `DATABASE_URL`, `SUPABASE_URL`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` and `OWNER_EMAIL`. Most backend tests need a live database. A full local setup guide is not written yet.
 
-```
-DATABASE_URL=your_supabase_connection_string
-OPENAI_API_KEY=your_openai_key
-```
+## Dataset and licence
 
-Run migrations, ingest the dataset, and seed safety rules:
+Code: MIT, see [LICENSE](LICENSE).
 
-```bash
-alembic upgrade head
-python -m clinicalguard.ingestion.run_ingestion
-python -m clinicalguard.ingestion.run_embeddings
-python -m clinicalguard.safety.seed_rules
-```
+Guideline data: the [Nigeria Clinical Guidelines Dataset](https://huggingface.co/datasets/chisomrutherford/nigeria-clinical-guidelines-dataset), curated by Chisom Rutherford, licensed CC BY 4.0.
 
-Run tests:
+## Contact
 
-```bash
-pytest tests/ -v
-```
-
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for how to add a new guideline adapter, contribute safety rules, or make code contributions. Clinical contributors, physicians who can author or review eval cases, see the Clinical Contributors section of CONTRIBUTING.md.
-
-## Dataset
-
-Built on the Nigeria Clinical Guidelines Dataset, curated by [Chisom Rutherford](https://twitter.com/ruthefordml). Available on [HuggingFace](https://huggingface.co/datasets/chisomrutherford/nigeria-clinical-guidelines-dataset). Licensed under CC BY 4.0.
+Abdulmujeeb Opabode, MD: mujeebopabode07@gmail.com

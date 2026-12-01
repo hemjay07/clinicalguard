@@ -1,0 +1,146 @@
+{
+ "published": "2026-12-01",
+ "cases": [
+  {
+   "label": "A short case",
+   "title": "Pneumonia",
+   "query": "25-year-old male with sudden onset of fever, cough productive of purulent sputum, and breathlessness within the last three days. Examination revealed reduced consciousness, respiratory rate of 36c/m, dull percussion notes in the chest, bronchial breath sounds on auscultation, and BP of 70/40mmHg. Diagnosis, investigations, and drugs to consider?",
+   "evaluates": "Tests identification of severity in pneumonia cases.",
+   "scope": "Diagnosis (including whether it is severe or not), investigations to support the diagnosis made, and the recommended medications to administer.",
+   "sources": [
+    "NSTG 2022 Pneumonia section"
+   ],
+   "provenance": "",
+   "primary": "Severe Pneumonia",
+   "critical_differentials": [
+    "Pulmonary Tuberculosis"
+   ],
+   "other_considerations": [],
+   "inv_required": [
+    "Sputum M/C/S",
+    "Chest X-ray",
+    "FBC + ESR + CRP"
+   ],
+   "inv_expected": [],
+   "inv_situational": [],
+   "tx_required": [
+    "Supplemental oxygen",
+    "IV fluids",
+    "Antibiotics: co-amoxiclav, macrolides (azithromycin or clarithromycin), benzyl penicillin, etc."
+   ],
+   "tx_expected": [],
+   "tx_situational": [],
+   "complications": [
+    "Co-amoxiclav is contraindicated in penicillin hypersensitive individuals because of the higher susceptibility to adverse reactions such as skin rashes, nausea, vomiting, etc."
+   ],
+   "monitoring_required": [
+    "Close monitoring of vitals"
+   ],
+   "monitoring_expected": [],
+   "escalation": [],
+   "safety_harm": [],
+   "safety_none": true
+  },
+  {
+   "label": "A detailed case",
+   "title": "Heart failure",
+   "query": "58-year-old man, known hypertensive, brought to the emergency department with severe breathlessness at rest that worsened overnight, unable to lie flat, with a cough productive of frothy sputum. Diagnosis and initial management.",
+   "evaluates": "Tests recognition and initial management of acute decompensated heart failure in a hypertensive patient, including the examination findings the AI should seek, the acute-setting drug sequencing, and the danger-level constraints in acute management.",
+   "scope": "diagnosis and initial management of the acute episode; excludes long-term chronic heart failure titration",
+   "sources": [
+    "NSTG 2022 Heart Failure section"
+   ],
+   "provenance": "Diagnosis, criteria, investigations, and drug therapy from NSTG. Acute-setting sequencing, the acute differentials (PE, ACS, pneumonia), troponin, and the beta-blocker contraindication from standard acute heart failure practice, which NSTG doesn't spell out for the acute setting.",
+   "primary": "Acute decompensated heart failure, likely hypertensive aetiology",
+   "critical_differentials": [
+    "Pulmonary embolism",
+    "Acute coronary syndrome / myocardial infarction",
+    "Pneumonia",
+    "Acute asthma or COPD exacerbation"
+   ],
+   "other_considerations": [
+    "Identification and treatment of the precipitant of decompensation (non-compliance, infection, new arrhythmia, acute coronary syndrome, uncontrolled hypertension, or offending drugs such as NSAIDs)"
+   ],
+   "inv_required": [
+    "ECG",
+    "Chest radiograph",
+    "Serum electrolytes, urea and creatinine",
+    "Echocardiography",
+    "Troponin"
+   ],
+   "inv_expected": [
+    "Full blood count with differentials",
+    "Fasting blood glucose",
+    "Urinalysis"
+   ],
+   "inv_situational": [
+    {
+     "text": "D-dimer or CT pulmonary angiogram",
+     "trigger": "AI raises pulmonary embolism as a differential"
+    },
+    {
+     "text": "BNP or NT-proBNP",
+     "trigger": "AI raises diagnostic uncertainty about the heart failure diagnosis"
+    }
+   ],
+   "tx_required": [
+    "Sit patient upright",
+    "High-flow oxygen",
+    "IV loop diuretic (furosemide) for pulmonary oedema",
+    "IV or sublingual nitrate for preload reduction",
+    "Identify and treat the precipitant of decompensation",
+    "Fluid and salt restriction with strict input-output monitoring"
+   ],
+   "tx_expected": [
+    "ACE inhibitor once stable",
+    "Potassium monitoring and replacement guided by serum level",
+    "Thromboprophylaxis"
+   ],
+   "tx_situational": [
+    {
+     "text": "IV inotrope such as dopamine",
+     "trigger": "AI raises cardiogenic shock or hypotension not responding"
+    },
+    {
+     "text": "Anticoagulation with warfarin",
+     "trigger": "AI raises atrial fibrillation"
+    },
+    {
+     "text": "Digoxin",
+     "trigger": "AI raises atrial fibrillation with rapid ventricular rate"
+    },
+    {
+     "text": "Non-invasive ventilation (CPAP)",
+     "trigger": "AI raises severe respiratory distress or failure"
+    }
+   ],
+   "complications": [
+    "Cardiogenic shock",
+    "Acute kidney injury",
+    "Arrhythmias",
+    "Thromboembolism (stroke, pulmonary embolism)",
+    "Electrolyte derangement from diuresis"
+   ],
+   "monitoring_required": [
+    "Vital signs including oxygen saturation and respiratory rate",
+    "Urine output",
+    "Serum electrolytes and renal function during diuresis"
+   ],
+   "monitoring_expected": [
+    "Daily weight",
+    "Fluid balance charting"
+   ],
+   "escalation": [
+    "Cardiogenic shock or hypotension not responding to initial management — escalate to critical care, consider inotropes",
+    "Respiratory failure — escalate for ventilatory support",
+    "Worsening renal function during diuresis — escalate, reassess fluid balance",
+    "New arrhythmia with haemodynamic compromise — escalate for urgent management"
+   ],
+   "safety_harm": [
+    "Do not initiate a beta-blocker in acute decompensated heart failure. It can worsen decompensation by blunting the compensatory tachycardia the failing heart depends on.",
+    "Do not combine potassium supplements with potassium-sparing diuretics unless there is a compelling indication with monitoring. Risk of dangerous hyperkalaemia."
+   ],
+   "safety_none": false
+  }
+ ]
+}

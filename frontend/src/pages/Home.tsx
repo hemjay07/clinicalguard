@@ -46,8 +46,9 @@ export function Home() {
           you go, so you can stop and come back whenever you like. It's the clinical reasoning you
           already do every day.
         </p>
-        <div className="mt-7">
+        <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-3">
           <Cta />
+          <Link to="/example-cases" className="text-base font-medium text-brand-700 underline decoration-neutral-300 underline-offset-4 hover:decoration-brand-700">See two example cases</Link>
         </div>
         <p className="mt-3 text-sm text-neutral-500">
           Take your time. One careful case is worth more than several rushed ones.

@@ -111,7 +111,7 @@ export function Home() {
         <h2 className="font-serif text-xl font-semibold text-neutral-900">Who's behind this</h2>
         <p className="mt-3 text-[17px] leading-relaxed text-neutral-700">
           ClinicalGuard is an open-source project by Dr Abdulmujeeb Opabode (MBBS, Ibadan), built
-          with Nigerian doctors who write and review the cases.
+          with Nigerian doctors who write the cases.
         </p>
       </section>
 

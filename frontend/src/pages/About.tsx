@@ -192,12 +192,11 @@ export function About() {
       </Section>
 
       <footer className="border-t border-neutral-200 pt-8 text-sm text-neutral-500">
-        <p>Code under the MIT License. A research tool for evaluating AI systems. Not for patient care.</p>
+        <p>Code under the MIT License.</p>
         <p className="mt-1">
           Mujeeb Opabode, MD (University of Ibadan, 2025) · Abdulquddus Ajibade, MD (Senior AI
           Engineer at Ciba Health)
         </p>
-        <p className="mt-1">Contact: <a href={`mailto:${CONTACT}`} className="hover:text-brand-700">{CONTACT}</a></p>
       </footer>
     </div>
   );

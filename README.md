@@ -20,8 +20,8 @@ Evaluation is the foundation. Once you can measure whether an AI meets the local
 
 ## How it works
 
-1. A physician writes the case. A clinical vignette, written the way an exam question is written.
-2. The same physician writes the rubric. What a correct answer must contain, in three tiers (required, expected, situational), across treatment, investigations, and diagnosis and follow-up. The Nigerian Standard Treatment Guidelines sit beside them as they write. No language model writes any part of this reference standard.
+1. A physician writes the case: a clinical vignette, written the way an exam question is written.
+2. The same physician writes the rubric: what a correct answer must contain, in three tiers (required, expected, situational), across treatment, investigations, and diagnosis and follow-up. The Nigerian Standard Treatment Guidelines sit beside them as they write. No language model writes any part of this reference standard.
 3. A model answers the vignette. It never sees the rubric.
 4. A judge model checks each rubric item. It returns met or not met with a verbatim quote from the answer. Code checks that the quote is really in the answer. If it is not, the item is scored not met.
 5. A separate model call checks contraindication rules written from the guideline and reviewed by an MD. This check is a model call and can vary between runs.

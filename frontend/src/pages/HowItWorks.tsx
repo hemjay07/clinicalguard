@@ -883,6 +883,26 @@ export function HowItWorks() {
     window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
   }, [scene, go, v]);
 
+  // This page owns the whole screen. Stop the document itself from scrolling behind it
+  // (on a phone the page is 100vh tall, which is more than the visible area).
+  useEffect(() => {
+    document.documentElement.classList.add("ex-lock");
+    return () => document.documentElement.classList.remove("ex-lock");
+  }, []);
+  // On a short screen the middle area scrolls. Start each scene at its top, and show a
+  // cue while there is more below.
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    if (!stage) return;
+    stage.scrollTop = 0;
+    const check = () => setMore(stage.scrollHeight - stage.scrollTop - stage.clientHeight > 8);
+    const t = setTimeout(check, 700);
+    stage.addEventListener("scroll", check, { passive: true });
+    window.addEventListener("resize", check);
+    const ro = "ResizeObserver" in window ? new ResizeObserver(check) : null;
+    ro?.observe(stage);
+    return () => { clearTimeout(t); stage.removeEventListener("scroll", check); window.removeEventListener("resize", check); ro?.disconnect(); };
+  }, [stage, scene, v, wide]);
   const t0 = useRef<{ x: number; y: number } | null>(null);
   const View = SCENE_VIEWS[scene];
   const PView = PHONE_VIEWS[scene];
@@ -901,6 +921,7 @@ export function HowItWorks() {
               </motion.div>
             </AnimatePresence>
           </LayoutGroup>
+          {!wide && more && <div className="ex-more-cue" aria-hidden><span>more below ↓</span></div>}
         </main>
         <nav className="ex-dots" aria-label="Scenes">{SCENES.map((s, i) => <button key={i} onClick={() => go(i)} className={`${i === scene ? "on" : ""} ${PHYS[i]?.mark ?? ""}`} aria-label={`Scene ${i}: ${s.t}`} aria-current={i === scene ? "step" : undefined} />)}</nav>
         <footer className="ex-cap">

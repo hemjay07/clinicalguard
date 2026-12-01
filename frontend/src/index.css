@@ -329,3 +329,14 @@ html {
 .ex-intro-body { overflow-y:auto; min-height:0; overscroll-behavior:contain; }
 .ex-intro-act { flex:none; }
 .ex > .ex-intro { overflow:hidden; }
+/* The walkthrough page does not scroll as a document; only its middle area does, on short screens. */
+html.ex-lock, html.ex-lock body { overflow:hidden; height:100%; overscroll-behavior:none; }
+html.ex-lock .min-h-screen { min-height:0; }
+@media (max-width:899px) {
+  .ex-stage { overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
+  .ex-scene { position:relative; inset:auto; min-height:100%; display:flex; flex-direction:column; justify-content:center; padding:14px 16px; }
+  .ex-more-cue { position:sticky; bottom:0; height:44px; margin-top:-44px; display:flex; align-items:flex-end; justify-content:center; padding-bottom:6px; pointer-events:none; z-index:2;
+    background:linear-gradient(transparent, rgba(13,24,19,.92) 70%); }
+  .ex-more-cue span { font-size:12px; font-weight:600; color:var(--mint); letter-spacing:.02em; }
+  .ex-cap p { -webkit-line-clamp:1; }
+}

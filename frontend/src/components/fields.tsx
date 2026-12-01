@@ -98,7 +98,7 @@ export function ProvenancePicker({ form, set, showPrompt }: {
       )}
 
       <div className="mt-3">
-        <GuidanceIcon title="Why provenance matters" text={PROVENANCE_GUIDANCE} />{" "}
+        <GuidanceIcon title="Why the source matters" text={PROVENANCE_GUIDANCE} />{" "}
         <span className="text-xs text-neutral-400">Why this matters</span>
       </div>
     </div>

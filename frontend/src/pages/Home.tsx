@@ -37,7 +37,7 @@ export function Home() {
           Help test whether medical AI is safe to trust.
         </h1>
         <p className="mt-5 text-[17px] leading-relaxed text-neutral-700">
-          You write a clinical question for an AI to answer, then a marking scheme for the ideal
+          You write a clinical question for an AI to answer, then a marking scheme (rubric) for the ideal
           response: what a good answer must include, and what it must never get wrong. We use these
           to test whether AI systems follow the standard of care where they'd actually be used.
         </p>
@@ -59,8 +59,8 @@ export function Home() {
       <section className="mt-12 border-t border-neutral-200 pt-9">
         <h2 className="font-serif text-xl font-semibold text-neutral-900">Why it matters</h2>
         <p className="mt-3 text-[17px] leading-relaxed text-neutral-700">
-          Medical AI is already being used where mistakes are serious, and most of it is barely
-          tested against the guidelines it's meant to follow. Your marking scheme becomes part of how
+          Medical AI is already being used where mistakes are serious. To our knowledge, there is no
+          public test of whether AI answers follow the Nigerian Standard Treatment Guidelines. Your marking scheme becomes part of how
           we check whether these systems are actually safe, in a Nigerian context, against Nigerian
           guidelines.
         </p>
@@ -72,7 +72,7 @@ export function Home() {
         <p className="mt-3 text-[17px] leading-relaxed text-neutral-700">
           You'll <strong className="font-semibold text-neutral-900">write</strong> a realistic
           clinical question, then mark what a correct response must include: the diagnosis, the key
-          investigations and treatments, and above all the safety points: the things an AI
+          investigations and treatments, and above all the safety points, the things an AI
           must never miss or get wrong. Base it on the kind of patient you see, with the details
           changed so no real person can be identified.
         </p>
@@ -111,7 +111,7 @@ export function Home() {
       <section className="mt-10 border-t border-neutral-200 pt-9">
         <h2 className="font-serif text-xl font-semibold text-neutral-900">Who's behind this</h2>
         <p className="mt-3 text-[17px] leading-relaxed text-neutral-700">
-          ClinicalGuard is an open-source project by Dr Abdulmujeeb Opabode (MBBS, Ibadan), built
+          ClinicalGuard is an open-source project by Abdulmujeeb Opabode, MD (University of Ibadan), built
           with Nigerian doctors who write the cases.
         </p>
       </section>
@@ -126,7 +126,7 @@ export function Home() {
         </div>
         <p>MIT License.</p>
         <p className="mt-1">
-          Mujeeb Opabode, MD (University of Ibadan, 2025) · Abdulquddus Ajibade, MD (Senior AI
+          Abdulmujeeb Opabode, MD (University of Ibadan, 2025) · Abdulquddus Ajibade, MD (Senior AI
           Engineer at Ciba Health)
         </p>
       </footer>

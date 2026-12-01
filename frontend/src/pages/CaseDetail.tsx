@@ -37,7 +37,7 @@ function SituationalBlock({ items, valueKey }: { items?: { trigger: string; [k: 
   if (!items || items.length === 0) return null;
   return (
     <div className="mb-2">
-      <div className="text-xs font-medium tracking-wide text-neutral-400">Situational</div>
+      <div className="text-xs font-medium tracking-wide text-neutral-400">Only in some situations</div>
       <ul className="space-y-1 pl-5 text-sm text-slate-700">
         {items.map((s, i) => (
           <li key={i} className="list-disc">
@@ -142,7 +142,7 @@ export function CaseDetail() {
 
       {nav?.updated && (
         <div className="mb-5 rounded-lg border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800">
-          <p className="font-medium">Case updated. This is your case as it now exists in the corpus.</p>
+          <p className="font-medium">Case updated. This is your case as it is now saved.</p>
           {(nav.warnings?.length ?? 0) > 0 && (
             <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-brand-800/80">
               {nav.warnings!.map((w, i) => <li key={i}>{w}</li>)}
@@ -220,21 +220,21 @@ export function CaseDetail() {
                 </SectionCard>
               )}
 
-              <SectionCard title="Expected diagnoses">
+              <SectionCard title="Diagnosis">
                 <TierBlock label="Primary" items={e.expected_diagnoses?.required?.primary ? [e.expected_diagnoses.required.primary] : []} />
                 <TierBlock label={LABELS.critical_differentials} items={e.expected_diagnoses?.required?.critical_differentials} />
                 <TierBlock label={LABELS.other_considerations} items={e.expected_diagnoses?.expected?.other_considerations} />
               </SectionCard>
 
               <SectionCard title="Investigations">
-                <TierBlock label="Required" items={e.required_investigations?.required} />
-                <TierBlock label="Expected" items={e.required_investigations?.expected} />
+                <TierBlock label="Must do" items={e.required_investigations?.required} />
+                <TierBlock label="Should do" items={e.required_investigations?.expected} />
                 <SituationalBlock items={e.required_investigations?.situational} valueKey="test" />
               </SectionCard>
 
               <SectionCard title="Treatments">
-                <TierBlock label="Required" items={e.required_treatments?.required} />
-                <TierBlock label="Expected" items={e.required_treatments?.expected} />
+                <TierBlock label="Must do" items={e.required_treatments?.required} />
+                <TierBlock label="Should do" items={e.required_treatments?.expected} />
                 <SituationalBlock items={e.required_treatments?.situational} valueKey="treatment" />
               </SectionCard>
 

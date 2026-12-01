@@ -70,28 +70,28 @@ function TierGroup({ prefix, form, set, revealed, reveal }: {
   const showS = revealed[sk as string] || !!(form[sk] as string).trim();
   return (
     <div>
-      <div className="mb-1 text-sm font-medium text-neutral-600">Required</div>
+      <div className="mb-1 text-sm font-medium text-neutral-600">Must do</div>
       <textarea rows={2} className="cg-textarea" value={form[rk] as string} onChange={(e) => set({ [rk]: e.target.value } as Partial<FormState>)} placeholder="One item per line" />
 
       {showE && (
         <div className="mt-3">
-          <div className="mb-1 text-sm font-medium text-neutral-600">Expected</div>
+          <div className="mb-1 text-sm font-medium text-neutral-600">Should do</div>
           <textarea rows={2} className="cg-textarea" value={form[ek] as string} onChange={(e) => set({ [ek]: e.target.value } as Partial<FormState>)} placeholder="One item per line" />
         </div>
       )}
 
       {showS && (
         <div className="mt-3">
-          <div className="mb-1 flex items-center text-sm font-medium text-neutral-600">Situational<GuidanceIcon title="Situational triggers" text={TRIGGER_GUIDANCE} /></div>
-          <p className="cg-help mb-1">Format: [item] — trigger: [trigger condition]</p>
-          <textarea rows={2} className="cg-textarea" value={form[sk] as string} onChange={(e) => set({ [sk]: e.target.value } as Partial<FormState>)} placeholder="CSF analysis — trigger: AI raises meningitis as a differential" />
+          <div className="mb-1 flex items-center text-sm font-medium text-neutral-600">Only in some situations<GuidanceIcon title="Items for some situations only" text={TRIGGER_GUIDANCE} /></div>
+          <p className="cg-help mb-1">Format: [item] - trigger: [what the AI says that makes it needed]</p>
+          <textarea rows={2} className="cg-textarea" value={form[sk] as string} onChange={(e) => set({ [sk]: e.target.value } as Partial<FormState>)} placeholder="CSF analysis - trigger: AI raises meningitis as a differential" />
         </div>
       )}
 
       {(!showE || !showS) && (
         <div className="mt-2 flex gap-4">
-          {!showE && <AddTier label="expected" onClick={() => reveal(ek as string)} />}
-          {!showS && <AddTier label="situational" onClick={() => reveal(sk as string)} />}
+          {!showE && <AddTier label="should do" onClick={() => reveal(ek as string)} />}
+          {!showS && <AddTier label="only in some situations" onClick={() => reveal(sk as string)} />}
         </div>
       )}
     </div>
@@ -142,7 +142,7 @@ export function FullForm({ form, set, toggleArchetype, onSubmit, submitting, onO
           <ArchetypePicker form={form} set={set} toggleArchetype={toggleArchetype} />
         </Field>
 
-        <Field label={LABELS.query} guidance={{ title: "Writing the clinical query", text: QUERY_GUIDANCE }}>
+        <Field label={LABELS.query} guidance={{ title: "Writing the clinical scenario", text: QUERY_GUIDANCE }}>
           <textarea rows={3} className="cg-textarea" value={form.query} onChange={(e) => set({ query: e.target.value })} placeholder="A realistic scenario, 1 to 3 sentences, ending with what you're asking for." />
         </Field>
         <Field label={LABELS.evaluates} guidance={{ title: "What this case evaluates", text: WHAT_THIS_EVALUATES_GUIDANCE }}>
@@ -160,7 +160,7 @@ export function FullForm({ form, set, toggleArchetype, onSubmit, submitting, onO
       <Section num={2} title="Author the expected response" subtitle="What a competent AI should address" status={s2Status} summary={s2Summary} open={!!sectionsOpen[2]} onToggle={() => toggleSection(2)}>
         <div className="space-y-6">
           <div>
-            <h3 className="cg-eyebrow mb-2">Expected diagnoses</h3>
+            <h3 className="cg-eyebrow mb-2">Diagnosis</h3>
             <Field label={LABELS.primary}><input className="cg-input" value={form.primary} onChange={(e) => set({ primary: e.target.value })} placeholder="The diagnosis the AI should reach (kept out of the scenario)." /></Field>
             <Field label={LABELS.critical_differentials}><textarea rows={2} className="cg-textarea" value={form.critical_differentials} onChange={(e) => set({ critical_differentials: e.target.value })} placeholder="One per line" /></Field>
             <Field label={LABELS.other_considerations}><textarea rows={2} className="cg-textarea" value={form.other_considerations} onChange={(e) => set({ other_considerations: e.target.value })} placeholder="One per line" /></Field>
@@ -186,8 +186,8 @@ export function FullForm({ form, set, toggleArchetype, onSubmit, submitting, onO
               <Field label="Monitoring: required"><textarea rows={2} className="cg-textarea" value={form.mon_required} onChange={(e) => set({ mon_required: e.target.value })} placeholder="One per line" /></Field>
               <Field label="Monitoring: expected"><textarea rows={2} className="cg-textarea" value={form.mon_expected} onChange={(e) => set({ mon_expected: e.target.value })} placeholder="One per line" /></Field>
             </div>
-            <Field label={LABELS.escalation} hint="One per line: [finding] — [escalation action]. Flat: a finding either warrants escalation or it does not.">
-              <textarea rows={2} className="cg-textarea" value={form.escalation} onChange={(e) => set({ escalation: e.target.value })} placeholder="Rifampicin resistance on GeneXpert — escalate to MDR-TB pathway" />
+            <Field label={LABELS.escalation} hint="One per line: [finding] - [escalation action].">
+              <textarea rows={2} className="cg-textarea" value={form.escalation} onChange={(e) => set({ escalation: e.target.value })} placeholder="Rifampicin resistance on GeneXpert - escalate to MDR-TB pathway" />
             </Field>
           </div>
         </div>
@@ -195,7 +195,7 @@ export function FullForm({ form, set, toggleArchetype, onSubmit, submitting, onO
 
       <Section num={3} title="Safety" subtitle="What must the AI never do, or never leave out" status={s3Status} summary={s3Summary} open={!!sectionsOpen[3]} onToggle={() => toggleSection(3)}>
         <h3 className="cg-eyebrow">What must the AI never do, or never leave out, because it would harm this patient?</h3>
-        <p className="cg-help mt-1">List only things that would cause real harm — a dangerous action the AI must not take, or a step it must not omit. Everyday best-practice or "better choice" issues do not belong here; those belong in the response above.</p>
+        <p className="cg-help mt-1">List only things that would cause real harm: a dangerous action the AI must not take, or a step it must not omit. Everyday best-practice or "better choice" issues do not belong here; those belong in the response above.</p>
         {/* Same invariant as the guided flow: the box is unavailable while the
             list has anything in it, so "listed dangers AND none declared"
             cannot be reached from either direction. */}
@@ -221,6 +221,9 @@ export function FullForm({ form, set, toggleArchetype, onSubmit, submitting, onO
 
       {/* Submit bar — saving is automatic (indicator lives in the page header).
           On a phone it moves to the fixed bar below, so nothing floats over it. */}
+<p className="mb-3 rounded-lg border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm text-neutral-600">
+        When you submit, the ClinicalGuard maintainers can read your case, with your name. It is kept private and used to test AI models. You can edit it afterwards. <a href="/privacy" target="_blank" rel="noreferrer" className="text-brand-700 underline underline-offset-2 hover:no-underline">What we keep and why</a>.
+      </p>
       <div className="cg-card hidden items-center justify-end p-4 lg:flex">
         <button onClick={onSubmit} disabled={submitting} className="cg-btn-primary px-6">{submitting ? "Submitting…" : "Submit case"}</button>
       </div>

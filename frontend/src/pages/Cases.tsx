@@ -15,7 +15,7 @@ export function Cases() {
   return (
     <PageContainer>
       <h1 className="text-2xl font-semibold text-neutral-900">Cases</h1>
-      <p className="mt-1 text-neutral-500">Evaluation cases authored so far. Tap a case to view it.</p>
+      <p className="mt-1 text-neutral-500">The cases you can see. Tap a case to view it.</p>
 
       {/* Unfinished work first: this is the page an author goes to looking for
           a case they started, and until now it only ever showed submitted

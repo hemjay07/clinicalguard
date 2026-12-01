@@ -2,7 +2,7 @@
 // v1.2 PRD (tightened to reduce skim/skip). The modal renders simple markdown
 // (bold, bullets, `code`) — see GuidancePopover.
 
-export const QUERY_GUIDANCE = `A clinical AI eval query is a scenario the AI is asked to respond to. It tests reasoning, not recall.
+export const QUERY_GUIDANCE = `The clinical scenario is what the AI is asked to respond to. It tests reasoning, not recall.
 
 **Strong queries have:**
 
@@ -50,8 +50,7 @@ export const WHAT_THIS_EVALUATES_GUIDANCE = `In 1-2 sentences, describe what asp
 
 **Why:**
 
-- Helps second reviewers understand your authoring intent
-- Helps future framework users understand what each case is for
+- Tells anyone reading the case later what it is for
 
 **Examples:**
 
@@ -80,7 +79,7 @@ Select all that apply to your case. A case can exercise multiple patterns.
 
 Pick "Other" if your case exercises a pattern not in this list, and describe it briefly.`;
 
-export const PROVENANCE_GUIDANCE = `Provenance is source attribution in the fewest words that let a reviewer know what to verify against what.
+export const PROVENANCE_GUIDANCE = `Say where the answer comes from, in the fewest words that let a reader know what to check it against.
 
 **Two sentences:** what traces to the guideline, and what is authored from clinical judgment or another standard.
 

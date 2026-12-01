@@ -194,7 +194,7 @@ export function About() {
       <footer className="border-t border-neutral-200 pt-8 text-sm text-neutral-500">
         <p>Code under the MIT License.</p>
         <p className="mt-1">
-          Mujeeb Opabode, MD (University of Ibadan, 2025) · Abdulquddus Ajibade, MD (Senior AI
+          Abdulmujeeb Opabode, MD (University of Ibadan, 2025) · Abdulquddus Ajibade, MD (Senior AI
           Engineer at Ciba Health)
         </p>
       </footer>

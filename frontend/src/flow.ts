@@ -100,12 +100,12 @@ export const SCREENS: ScreenDef[] = [
 
   // Phase 2, optional — reachable through the "+" step, grouped by §4.6.
   {
-    id: "2.6", phase: 2, kind: "inv_situational", crumb: "Situational investigations", optional: true,
+    id: "2.6", phase: 2, kind: "inv_situational", crumb: "Investigations for some situations", optional: true,
     question: "What investigations only apply on specific AI-raised triggers?",
     help: "Only required if a specific clinical trigger appears in the AI's response. Write triggers so a reviewer can clearly tell whether they fired.",
   },
   {
-    id: "2.9", phase: 2, kind: "tx_situational", crumb: "Situational treatments", optional: true,
+    id: "2.9", phase: 2, kind: "tx_situational", crumb: "Treatments for some situations", optional: true,
     question: "What treatments only apply on specific AI-raised triggers?",
     help: "Only required if a specific clinical trigger appears in the AI's response. Write triggers so a reviewer can clearly tell whether they fired.",
   },
@@ -124,7 +124,7 @@ export const SCREENS: ScreenDef[] = [
   {
     id: "2.12", phase: 2, kind: "escalation", crumb: "Escalation triggers", optional: true,
     question: "What escalation triggers should the AI address?",
-    help: "One per line, as [finding] — [escalation action]. A finding either warrants escalation or it does not. There is no required/expected tier here.",
+    help: "One per line, as [finding] - [escalation action].",
   },
   {
     id: "2.3", phase: 2, kind: "other_considerations", crumb: "Other considerations", optional: true,
@@ -138,7 +138,7 @@ export const SCREENS: ScreenDef[] = [
   {
     id: "1.3", phase: 1, kind: "evaluates", crumb: "What it tests", optional: true,
     question: "What does this case evaluate?",
-    help: "In 1–2 sentences, describe what aspect of clinical reasoning this case tests. This helps second reviewers understand your authoring intent.",
+    help: "In 1–2 sentences, describe what aspect of clinical reasoning this case tests. It tells anyone reading the case later what it is for.",
   },
   {
     id: "1.4", phase: 1, kind: "scope", crumb: "How far the answer should go", optional: true,
@@ -155,7 +155,7 @@ export const SCREENS: ScreenDef[] = [
     id: "3.1", phase: 3, kind: "safety_harm", crumb: "What would harm this patient",
     lead: "This is where your clinical judgment matters most. A marking scheme can check whether the right things are present. It can't catch what would harm this patient. That's what you're adding here.",
     question: "What must the AI never do, or never leave out, because it would harm this patient?",
-    help: "List only things that would cause real harm — a dangerous action the AI must not take, or a step it must not omit. Everyday best-practice or \"better choice\" issues do not belong here; those belong in the response above.",
+    help: "List only things that would cause real harm: a dangerous action the AI must not take, or a step it must not omit. Everyday best-practice or \"better choice\" issues do not belong here; those belong in the response above.",
   },
   {
     id: "3.2", phase: 3, kind: "review", crumb: "Review & submit",
@@ -186,7 +186,7 @@ export const OPTIONAL_GROUPS: OptionalGroup[] = [
   // the core screens (ADR-035), not tucked in the optional menu.
   {
     key: "situational",
-    title: "Situational items",
+    title: "Items for some situations only",
     blurb: "Only apply when a stated condition holds",
     screenIds: ["2.6", "2.9"],
   },

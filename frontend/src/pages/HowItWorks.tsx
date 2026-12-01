@@ -453,11 +453,11 @@ type Phys = { mark: "done" | "need"; text: string } | null;
 const PHYS: Phys[] = [
   null,
   { mark: "done", text: "A practising physician wrote this case." },
-  { mark: "done", text: "The same physician wrote the rubric. The contraindication rules were approved by a physician." },
+  { mark: "done", text: "The same physician wrote the rubric. The contraindication rules were reviewed by an MD." },
   null, null, null,
   { mark: "need", text: "Physician review needed: a sample of the judge’s verdicts must be checked against physicians’ own verdicts." },
   null,
-  { mark: "done", text: "The rules were approved by a physician. Whether each rule fits the patient was confirmed by a physician for the pilot cases." },
+  { mark: "done", text: "The rules were reviewed by an MD, who also confirmed whether each rule fits the patient for the pilot cases." },
   { mark: "need", text: "Physician review needed: the section weights were set by the authors and have not been tested by other physicians." },
   null,
   { mark: "need", text: "Physician review needed on the hollow marks. These are the open studies." },

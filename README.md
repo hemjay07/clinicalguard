@@ -91,7 +91,7 @@ The backend needs Python 3.11, a PostgreSQL database with the pgvector extension
 
 ## Dataset and licence
 
-Code: MIT, see [LICENSE](LICENSE).
+Code: MIT, see [LICENSE](LICENSE). The code is open source. The case set is not published: it is held out so the test stays valid. Example cases are on the site.
 
 Guideline data: the [Nigeria Clinical Guidelines Dataset](https://huggingface.co/datasets/chisomrutherford/nigeria-clinical-guidelines-dataset), curated by Chisom Rutherford, licensed CC BY 4.0.
 

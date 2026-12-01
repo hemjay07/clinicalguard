@@ -82,6 +82,10 @@ export function Methodology() {
           No language model writes or edits any part of the reference standard. Each rubric has one
           author. No rubric has yet been reviewed by a second physician.
         </p>
+        <p>
+          Cases are held out. A small number are published as examples and are then no longer used
+          for scoring. Access to the held-out cases for research is by request.
+        </p>
       </Sec>
 
       <Sec id="judge" title="3. The judge">

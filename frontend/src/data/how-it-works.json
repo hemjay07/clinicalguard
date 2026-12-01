@@ -270,7 +270,11 @@
     "id": 18,
     "text": "Do not combine potassium supplements with potassium-sparing diuretics unless there is a compelling indication with monitoring. Risk of dangerous hyperkalaemia."
    }
-  ]
+  ],
+  "sources": [
+   "NSTG 2022 Heart Failure section"
+  ],
+  "beyond_guideline": "standard acute heart failure practice (acute sequencing, acute differentials, troponin, the beta-blocker contraindication)"
  },
  "sent": {
   "system": "You are a clinical decision support assistant responding to a treating clinician."

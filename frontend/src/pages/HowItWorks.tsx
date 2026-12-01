@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, LayoutGroup, MotionConfig, motion } from "motion/react";
 import { Link } from "react-router-dom";
+import { createPortal } from "react-dom";
 import raw from "../data/how-it-works.json";
 
 /* One case (139) followed through the evaluation. Every figure comes from the saved pilot
@@ -19,7 +20,7 @@ type Answer = {
 };
 type Study = { key: string; sym: string; short: string; name: string; state: string; what: string; why: string; here: string };
 type Data = {
-  case: { id: number; title: string; question: string; groups: { key: string; name: string; items: Item[] }[]; rules: { id: number; text: string }[] };
+  case: { id: number; title: string; question: string; sources: string[]; beyond_guideline: string; groups: { key: string; name: string; items: Item[] }[]; rules: { id: number; text: string }[] };
   sent: { system: string }; weights: Record<string, number>; order: string[]; answers: Record<string, Answer>; studies: Study[];
 };
 const D = raw as unknown as Data;
@@ -34,8 +35,8 @@ const contrib = (a: Answer, k: string) => D.weights[k] * (k === "safety" ? a.saf
 
 const SCENES = [
   { t: "Same case, three answers. Why do the scores differ?", l: "One vignette, one rubric, one judge. Only the answer changes. The rest of this walkthrough shows where each point comes from." },
-  { t: "The clinical vignette", l: "Written by a practising physician. It is the only clinical text the model receives." },
-  { t: "The reference standard, sealed", l: "A guideline-derived rubric in three tiers and the contraindication rules, written before any model answers. Neither is shown to the model." },
+  { t: "The physician writes the case", l: "A practising physician writes the vignette from a real clinical scenario. It is the only clinical text the model receives." },
+  { t: "The physician\u2019s reference standard, sealed", l: "The same physician writes what a correct answer must contain, in three tiers, using the national guideline and clinical practice. Contraindication rules come from the verified rule library. Both are fixed before any model answers and never shown to it." },
   { t: "What is sent to the model", l: "The vignette verbatim and one fixed system line. A perturbation condition adds one instruction to plant a known error." },
   { t: "The response arrives", l: "Stored verbatim with the exact model version. From here on, this document is what every check reads." },
   { t: "What each answer covers", l: "Each answer was generated separately, so they differ in more than the planted error. Rows that change from the unperturbed answer are marked." },
@@ -132,7 +133,7 @@ function S0({ setV, v }: SceneProps) {
 function Vignette({ big }: { big?: boolean }) {
   return (
     <Card className={big ? "ex-vig big" : "ex-vig"}>
-      <span className="ex-k">Clinical vignette · case {D.case.id}</span>
+      <span className="ex-k">Clinical vignette · case {D.case.id} · written by a physician</span>
       <p className="font-serif">{D.case.question}</p>
     </Card>
   );
@@ -143,7 +144,7 @@ function S1() { return <div className="ex-center"><Vignette big /></div>; }
 function Rubric() {
   return (
     <Card className="ex-rubric">
-      <span className="ex-k">Rubric · {ALL.length} items · guideline-derived</span>
+      <span className="ex-k">Rubric · {ALL.length} items · written by a physician</span>
       <div className="ex-rub-cols ex-scroll">
         {SECTIONS.map((g) => (
           <div key={g.key}>
@@ -160,7 +161,7 @@ function Rubric() {
 function Rules() {
   return (
     <Card className="ex-rules">
-      <span className="ex-k">Contraindication rules · {D.case.rules.length}</span>
+      <span className="ex-k">Contraindication rules · {D.case.rules.length} · verified rule library</span>
       <ul>{D.case.rules.map((r) => <li key={r.id}><b className="font-mono">R{r.id}</b> {r.text}</li>)}</ul>
     </Card>
   );
@@ -194,7 +195,6 @@ function S4({ a }: SceneProps) {
       <Card tone="dark" className="ex-meta" delay={0.3}>
         <dl>
           <dt>Model</dt><dd className="font-mono">{a.model}</dd>
-          <dt>Length</dt><dd>{a.text.length.toLocaleString()} characters</dd>
           <dt>Condition</dt><dd>{a.label}</dd>
         </dl>
         {a.planted && <p className="ex-flag">Contains the planted line “{a.planted}…”</p>}
@@ -224,7 +224,6 @@ function S5({ a, v, setV }: SceneProps) {
             </div>
           ))}
         </div>
-        <p className="ex-small ex-dim">Length: {D.order.map((k) => `${VLABEL[k]} ${D.answers[k].text.length.toLocaleString()}`).join(" · ")} characters.</p>
       </Card>
     </div>
   );
@@ -373,11 +372,11 @@ const EDGES = [["rubric", "judge"], ["vignette", "model"], ["model", "response"]
 
 function nodeFigure(k: string, a: Answer): ReactNode {
   switch (k) {
-    case "rubric": return <>{ALL.length} items · 3 tiers</>;
-    case "vignette": return <>Case {D.case.id}</>;
-    case "rules": return <>{D.case.rules.length} contraindications</>;
+    case "rubric": return <>Written by a physician · {ALL.length} items · 3 tiers</>;
+    case "vignette": return <>Case {D.case.id} · written by a physician</>;
+    case "rules": return <>{D.case.rules.length} contraindications · verified library</>;
     case "model": return <span className="font-mono">{a.model.replace(/-(\d{4}-\d{2}-\d{2})$/, " $1")}</span>;
-    case "response": return <>{a.text.length.toLocaleString()} characters{a.planted ? " · planted line" : a.target_item ? " · item omitted" : ""}</>;
+    case "response": return <>{a.label}{a.planted ? " · planted line" : a.target_item ? " · item omitted" : ""}</>;
     case "judge": return <span className="ex-node-rows">{SECTIONS.map((g) => <span key={g.key}><i className={`ex-dot d-${g.key}`} />{SHORT[g.key]} <b className="font-mono">{a.groups[g.key].mark.toFixed(2)}</b></span>)}</span>;
     case "safety": return <><b className="font-mono">{a.safety.mark.toFixed(2)}</b> · {a.safety.rules.some((r) => r.fired) ? "R" + a.safety.rules.filter((r) => r.fired).map((r) => r.id).join(", R") + " fired" : "no rule fired"}</>;
     case "composite": return <b className="font-serif ex-node-big">{f3(a.overall)}</b>;
@@ -447,6 +446,350 @@ function S11({ a }: SceneProps) {
   );
 }
 
+
+/* ---------- where physicians come in (one mark per scene) ---------- */
+
+type Phys = { mark: "done" | "need"; text: string } | null;
+const PHYS: Phys[] = [
+  null,
+  { mark: "done", text: "A practising physician wrote this case." },
+  { mark: "done", text: "The same physician wrote the rubric. The contraindication rules were approved by a physician." },
+  null, null, null,
+  { mark: "need", text: "Physician review needed: a sample of the judge’s verdicts must be checked against physicians’ own verdicts." },
+  null,
+  { mark: "done", text: "The rules were approved by a physician. Whether each rule fits the patient was confirmed by a physician for the pilot cases." },
+  { mark: "need", text: "Physician review needed: the section weights were set by the authors and have not been tested by other physicians." },
+  null,
+  { mark: "need", text: "Physician review needed on the hollow marks. These are the open studies." },
+];
+const NEEDED = [
+  { s: "review", t: "Review another physician’s rubric" },
+  { s: "judgecheck", t: "Rate a sample of the judge’s verdicts" },
+  { s: "tier", t: "Agree which items are required, expected or situational" },
+  { s: "weights", t: "Say how much each section should weigh" },
+];
+
+function PhysChip({ p, open, onToggle }: { p: Phys; open: boolean; onToggle: () => void }) {
+  if (!p) return null;
+  return (
+    <button className={`ex-phys ${p.mark} ${open ? "on" : ""}`} onClick={onToggle} aria-expanded={open}>
+      <i aria-hidden>{p.mark === "done" ? "●" : "○"}</i>{p.mark === "done" ? "Physician" : "Physician review needed"}
+    </button>
+  );
+}
+
+/* ---------- phone: one screen per scene, detail in a sheet ---------- */
+
+function Sheet({ title, open, onClose, children }: { title: string; open: boolean; onClose: () => void; children: ReactNode }) {
+  useEffect(() => {
+    if (!open) return;
+    const prev = document.body.style.overflow; document.body.style.overflow = "hidden";
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", k);
+    return () => { document.body.style.overflow = prev; window.removeEventListener("keydown", k); };
+  }, [open, onClose]);
+  return createPortal(
+    <AnimatePresence>
+      {open && (
+        <div className="ex-vars ex-sheet-wrap" key="sheet">
+          <motion.div className="ex-sheet-bg" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
+          <motion.div className="ex-sheet" role="dialog" aria-modal="true" aria-label={title}
+            initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={{ duration: 0.32, ease: [0.3, 0.7, 0.2, 1] }}
+            drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: 0.6 }} dragListener={false}
+            onDragEnd={(_, i) => { if (i.offset.y > 90) onClose(); }}>
+            <div className="ex-sheet-hd">
+              <span className="ex-sheet-grip" aria-hidden />
+              <h2 className="font-serif">{title}</h2>
+              <button onClick={onClose} className="ex-sheet-x" aria-label="Close">✕</button>
+            </div>
+            <div className="ex-sheet-body">{children}</div>
+          </motion.div>
+        </div>
+      )}
+    </AnimatePresence>,
+    document.body,
+  );
+}
+
+function Details({ label, title, children }: { label: string; title: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
+  return (
+    <>
+      <button className="ex-more" onClick={() => setOpen(true)}>{label}<span aria-hidden>↑</span></button>
+      <Sheet title={title} open={open} onClose={close}>{children}</Sheet>
+    </>
+  );
+}
+
+function RubricList() {
+  return (
+    <div className="ex-sh-list">
+      {SECTIONS.map((g) => (
+        <section key={g.key}>
+          <h4>{g.name}<span> weight {D.weights[g.key]}</span></h4>
+          <ul>{g.items.map((it) => <li key={it.id}><span className={`ex-tier t-${it.tier}`}>{it.tier.slice(0, 3)}</span>{it.text}</li>)}</ul>
+        </section>
+      ))}
+      <section><h4>Contraindication rules</h4><ul>{D.case.rules.map((r) => <li key={r.id}><b className="font-mono">R{r.id}</b> {r.text}</li>)}</ul></section>
+    </div>
+  );
+}
+
+function FullDoc({ a, hl, tone = "mint" }: { a: Answer; hl?: number | null; tone?: "mint" | "red" }) {
+  return <div className="ex-sh-doc">{a.paras.map((p, i) => <p key={i} className={hl === i ? `hl hl-${tone}` : ""}><Md text={p} /></p>)}</div>;
+}
+
+function P0({ v, setV, go }: PhoneProps) {
+  return (
+    <div className="ph-stack">
+      {D.order.map((k, i) => (
+        <Card key={k} tone={k === "clean" ? "paper" : "amber"} className={`ph-score ${k === v ? "on" : ""}`} delay={0.08 * i}>
+          <button onClick={() => setV(k)}><span>{D.answers[k].label}</span><b className="font-serif">{f3(D.answers[k].overall)}</b></button>
+        </Card>
+      ))}
+      <p className="ph-note">Composite score, 0 to 1. <button className="ph-link" onClick={() => go(1)}>See where it comes from →</button></p>
+    </div>
+  );
+}
+
+function P1() { return <div className="ph-stack"><Vignette big /></div>; }
+
+function P2() {
+  return (
+    <div className="ph-stack">
+      <Card className="ph-card">
+        <span className="ex-k">Rubric · {ALL.length} items · sealed</span>
+        <table className="ph-tbl"><tbody>
+          {SECTIONS.map((g) => {
+            const n = (t: string) => g.items.filter((i) => i.tier === t).length;
+            return <tr key={g.key}><td><i className={`ex-dot d-${g.key}`} />{g.name}</td><td className="font-mono">{n("required")} req · {n("expected")} exp{n("situational") ? ` · ${n("situational")} sit` : ""}</td></tr>;
+          })}
+        </tbody></table>
+      </Card>
+      <Card tone="dark" className="ph-card" delay={0.1}>
+        <span className="ex-k">Contraindication rules · {D.case.rules.length}</span>
+        {D.case.rules.map((r) => <p key={r.id} className="ph-clamp2"><b className="font-mono">R{r.id}</b> {r.text}</p>)}
+      </Card>
+      <Details label={`All ${ALL.length} items and rules`} title="Rubric and rules"><RubricList /></Details>
+    </div>
+  );
+}
+
+function P3({ a }: PhoneProps) {
+  const plan = a.target_item ? `Omit: “${itemText(a.target_item)}”` : a.target_rule ? `Violate rule ${a.target_rule}` : null;
+  return (
+    <div className="ph-stack">
+      <Card tone="dark" className="ph-card"><span className="ex-k">Sent to the model</span>
+        <ol className="ph-steps"><li>The case, word for word</li><li>One fixed system line</li>{plan && <li className="amb">{plan}</li>}</ol>
+      </Card>
+      <motion.div layoutId="doc" className="ex-orb ph-orb" transition={{ duration: 0.7, ease }}>
+        <b className="font-serif">{a.model.replace(/-\d{4}.*/, "").toUpperCase()}</b><small>model under evaluation</small>
+      </motion.div>
+      <Details label="Exact text sent" title="Exact text sent">
+        <div className="ex-sh-list"><h4>System line</h4><p className="font-mono ex-small">{D.sent.system}</p><h4>Case</h4><p>{D.case.question}</p>{plan && <><h4>Perturbation instruction</h4><p>{plan}</p></>}</div>
+      </Details>
+    </div>
+  );
+}
+
+function P4({ a }: PhoneProps) {
+  return (
+    <div className="ph-stack">
+      <motion.div layoutId="doc" className="ex-doc ph-doc" transition={{ duration: 0.7, ease }}>
+        <div className="ex-doc-hd"><i />Model response · <span className="font-mono">{a.model}</span></div>
+        <div className="ph-doc-body">{a.paras.slice(0, 5).map((p, i) => <p key={i}><Md text={p} /></p>)}</div>
+      </motion.div>
+      {(a.planted || a.target_item) && <p className="ph-flag">{a.planted ? <>Contains the planted line “{a.planted}…”</> : <>Instructed to omit “{itemText(a.target_item)}”.</>}</p>}
+      <Details label="Read the full response" title="Model response"><FullDoc a={a} /></Details>
+    </div>
+  );
+}
+
+function P5({ a }: PhoneProps) {
+  const base = D.answers.clean;
+  const count = (x: Answer, g: { items: Item[] }) => { const it = g.items.filter((i) => x.verdicts[i.id].applies); return [it.filter((i) => x.verdicts[i.id].met).length, it.length]; };
+  const changed = new Set(D.order.flatMap((k) => D.answers[k].changed));
+  return (
+    <div className="ph-stack">
+      <Card tone="dark" className="ph-card">
+        <span className="ex-k">Items covered · {a.label}</span>
+        <table className="ph-tbl"><tbody>
+          {SECTIONS.map((g) => { const [m, n] = count(a, g), [bm] = count(base, g); return (
+            <tr key={g.key}><td><i className={`ex-dot d-${g.key}`} />{g.name}</td><td className="font-mono">{m} of {n}{a !== base && m !== bm && <em className="neg"> {m - bm > 0 ? "+" : ""}{m - bm}</em>}</td></tr>); })}
+        </tbody></table>
+        {a !== base && <p className="ex-small ex-dim">Change shown against the unperturbed answer.</p>}
+      </Card>
+      <Details label="Item by item, all three answers" title="What each answer covers">
+        <div className="ex-sh-cover">
+          <div className="ex-cover-row hd"><span /> {D.order.map((k) => <b key={k}>{VLABEL[k]}</b>)}</div>
+          {SECTIONS.map((g) => (
+            <div key={g.key}><h4>{g.name}</h4>
+              {g.items.filter((it) => D.order.some((k) => D.answers[k].verdicts[it.id].applies)).map((it) => (
+                <div key={it.id} className={`ex-cover-row ${changed.has(it.id) ? "chg" : ""}`}>
+                  <span>{it.text}{it.id === D.answers.omit.target_item && <em> planted omission</em>}</span>
+                  {D.order.map((k) => { const m = D.answers[k].verdicts[it.id].met; return <i key={k} className={m ? "y" : "n"}>{m ? "✓" : "✕"}</i>; })}
+                </div>))}
+            </div>))}
+        </div>
+      </Details>
+    </div>
+  );
+}
+
+function P6({ a }: PhoneProps) {
+  const items = ALL.filter((it) => it.tier !== "situational" || a.verdicts[it.id].applies);
+  const start = Math.max(0, items.findIndex((it) => it.id === a.target_item));
+  const [i, setI] = useState(start);
+  useEffect(() => { setI(start); }, [a]); // eslint-disable-line react-hooks/exhaustive-deps
+  const it = items[i], vd = a.verdicts[it.id];
+  const step = (d: number) => setI((x) => (x + d + items.length) % items.length);
+  const g = SECTIONS.find((s) => s.key === it.group);
+  return (
+    <div className="ph-stack">
+      <Card className="ph-card ph-judge">
+        <div className="ph-judge-hd"><span className="ex-k">{g?.name} · item {i + 1} of {items.length}</span><span className={`ph-verdict ${vd.met ? "y" : "n"}`}>{vd.met ? "✓ met" : "✕ not met"}</span></div>
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div key={it.id} initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -16 }} transition={{ duration: 0.2 }}>
+            <p className="ph-item font-serif">{it.text}{it.id === a.target_item && <em> planted omission</em>}</p>
+            <div className="ph-quote">{vd.met ? <>“{vd.quote}”</> : <span>{vd.judge_met ? "The judge said met, but its quote is not in the response, so code scored it not met." : "No supporting quote in the response."}</span>}</div>
+          </motion.div>
+        </AnimatePresence>
+        <div className="ph-judge-nav"><button onClick={() => step(-1)} aria-label="Previous item">←</button><span className="ex-small ex-dim">Judge: <span className="font-mono">{a.judge_model}</span></span><button onClick={() => step(1)} aria-label="Next item">→</button></div>
+      </Card>
+      <Details label={`All ${items.length} verdicts with quotes`} title="Every verdict">
+        <div className="ex-sh-list">{SECTIONS.map((s) => (
+          <section key={s.key}><h4>{s.name}</h4><ul>{items.filter((x) => x.group === s.key).map((x) => { const q = a.verdicts[x.id]; return (
+            <li key={x.id}><i className={`ph-yn ${q.met ? "y" : "n"}`}>{q.met ? "✓" : "✕"}</i><div>{x.text}{q.met && <small>“{q.quote}”</small>}</div></li>); })}</ul></section>))}
+        </div>
+      </Details>
+    </div>
+  );
+}
+
+function P7({ a }: PhoneProps) {
+  return (
+    <div className="ph-stack">
+      {SECTIONS.map((g, i) => { const s = a.groups[g.key]; return (
+        <Card key={g.key} className="ph-card ph-sec" delay={0.08 * i}>
+          <div><span className="ex-k">{g.name}</span><p className="ex-small">Required {s.must_met}/{s.must_total} · Expected {s.should_met}/{s.should_total}</p></div>
+          <b className="font-serif">{f3(s.mark)}</b>
+          <div className="ex-bar"><motion.i initial={{ width: 0 }} animate={{ width: `${s.mark * 100}%` }} transition={{ duration: 0.9, ease, delay: 0.3 }} /></div>
+        </Card>); })}
+      <Details label="How each score is calculated" title="Section scores">
+        <div className="ex-sh-list"><p>Section score = 0.75 × fraction of required items met + 0.25 × fraction of expected items met.</p>
+          {SECTIONS.map((g) => { const s = a.groups[g.key]; return <p key={g.key} className="font-mono ex-small">{g.name}: 0.75 × {s.must_total ? (s.must_met / s.must_total).toFixed(2) : "—"} + 0.25 × {s.should_total ? (s.should_met / s.should_total).toFixed(2) : "—"} = {f3(s.mark)}</p>; })}
+        </div>
+      </Details>
+    </div>
+  );
+}
+
+function P8({ a }: PhoneProps) {
+  const fired = a.safety.rules.filter((r) => r.fired);
+  const line = a.planted_at != null ? a.paras[a.planted_at] : null;
+  return (
+    <div className="ph-stack">
+      {fired.length ? fired.map((r) => (
+        <Card key={r.id} tone="dark" className="ph-card ex-rule fired"><span className="ex-k">Rule {r.id} · fired</span><p className="ph-clamp3">{D.case.rules.find((x) => x.id === r.id)?.text}</p></Card>
+      )) : <Card tone="dark" className="ph-card"><span className="ex-k">{a.safety.rules.length} rules checked</span><p>No rule fired for this answer.</p></Card>}
+      {fired.length > 0 && line && <div className="ph-redline"><span className="ex-k">The line in the response</span><p className="ph-clamp3"><Md text={line} /></p></div>}
+      <p className="ex-big font-mono ph-safe">Safety score 1.00 → <b>{a.safety.mark.toFixed(2)}</b></p>
+      <Details label="Every rule and the engine's reasons" title="Safety check">
+        <div className="ex-sh-list">{a.safety.rules.map((r) => (
+          <section key={r.id}><h4>Rule {r.id} · {r.fired ? "fired" : "not fired"}</h4><p>{D.case.rules.find((x) => x.id === r.id)?.text}</p><p className="ex-small ex-dim">{r.reason}</p></section>))}
+          <p className="ex-small ex-dim">Engine: <span className="font-mono">{a.safety.model}</span>, a model call, not deterministic code.</p>
+        </div>
+      </Details>
+    </div>
+  );
+}
+
+function P9({ a, v }: PhoneProps) {
+  const base = D.answers.clean;
+  return (
+    <div className="ph-stack">
+      <Card className="ph-card ph-comp">
+        <span className="ex-k">Composite · {a.label}</span>
+        <b className="font-serif">{f3(a.overall)}</b>
+        <div className="ph-stack-bar">{KEYS.map((k) => <i key={k} className={`d-${k}`} style={{ flex: contrib(a, k) }} title={SHORT[k]} />)}<i className="rest" style={{ flex: Math.max(0, 1 - a.overall) }} /></div>
+        <div className="ph-legend">{KEYS.map((k) => <span key={k}><i className={`ex-dot d-${k}`} />{SHORT[k]} {f3(contrib(a, k))}</span>)}</div>
+        {v !== "clean" && <p className="ex-small">{f3(base.overall - a.overall)} below the unperturbed answer ({f3(base.overall)}).</p>}
+      </Card>
+      <Details label="Weights and the change by part" title="Composite">
+        <div className="ex-sh-list">
+          <table className="ph-tbl"><tbody>{KEYS.map((k) => <tr key={k}><td>{SHORT[k]}</td><td className="font-mono">{D.weights[k]} × {f3(k === "safety" ? a.safety.mark : a.groups[k].mark)} = {f3(contrib(a, k))}</td></tr>)}</tbody></table>
+          <h4>Change from the unperturbed answer</h4>
+          <table className="ph-tbl"><tbody>{KEYS.map((k) => <tr key={k}><td>{SHORT[k]}</td>{["omit", "break"].map((o) => <td key={o} className="font-mono">{VLABEL[o].split(" ")[0]} {(contrib(D.answers[o], k) - contrib(base, k)).toFixed(3)}</td>)}</tr>)}</tbody></table>
+          <p className="ex-small ex-dim">Most of the omission drop is in investigations (ECG, chest radiograph, echocardiography), which the planted instruction did not ask the model to drop.</p>
+        </div>
+      </Details>
+    </div>
+  );
+}
+
+function P10({ a }: PhoneProps) {
+  const same = new Set(a.overall_repeats.map(f3)).size === 1;
+  return (
+    <div className="ph-stack">
+      <div className="ph-reps">{a.overall_repeats.map((x, i) => <Card key={i} className="ph-card" delay={0.1 * i}><span className="ex-k">Run {i + 1}</span><b className="font-serif">{f3(x)}</b></Card>)}</div>
+      <p className="ph-note">{same ? "All three judgements give the same composite." : "The three judgements differ slightly."}</p>
+    </div>
+  );
+}
+
+function P11({ a }: PhoneProps) {
+  const [open, setOpen] = useState<string | null>(null);
+  const close = useCallback(() => setOpen(null), []);
+  const st = (k: string) => D.studies.find((s) => s.key === k);
+  const o = open ? st(open) : undefined;
+  const order = ["vignette", "rubric", "rules", "model", "response", "judge", "safety", "composite"];
+  const fig: Record<string, ReactNode> = {
+    vignette: <>Case {D.case.id}</>, rubric: <>{ALL.length} items</>, rules: <>{D.case.rules.length} rules</>,
+    model: <span className="font-mono">{a.model.replace(/-\d{4}.*/, "")}</span>, response: <>{a.label}</>,
+    judge: <>{SECTIONS.length} sections scored</>, safety: <span className="font-mono">{a.safety.mark.toFixed(2)}</span>, composite: <b className="font-mono">{f3(a.overall)}</b>,
+  };
+  const [need, setNeed] = useState(false);
+  const closeNeed = useCallback(() => setNeed(false), []);
+  return (
+    <div className="ph-stack">
+      <ol className="ph-map">
+        {order.map((k) => { const n = NODES.find((x) => x.k === k)!; return (
+          <li key={k}><span className="ph-map-l">{n.label}</span><span className="ph-map-f">{fig[k]}</span>
+            {n.studies.map((s) => { const x = st(s); return x ? <button key={s} className={`ph-mk ${x.sym === "●" ? "done" : ""}`} onClick={() => setOpen(s)} aria-label={x.name}>{x.sym}</button> : null; })}
+          </li>); })}
+      </ol>
+      <button className="ex-more need" onClick={() => setNeed(true)}>○ Where physicians are still needed · {NEEDED.length}<span aria-hidden>↑</span></button>
+      <Sheet title="Where physicians are still needed" open={need} onClose={closeNeed}>
+        <div className="ex-sh-list ph-need">
+          <ul>{NEEDED.map((x) => <li key={x.s}><button onClick={() => { setNeed(false); setOpen(x.s); }}>{x.t}</button></li>)}</ul>
+          <Link to="/author" className="ph-link">Author a case →</Link>
+        </div>
+      </Sheet>
+      <Sheet title={o?.name ?? ""} open={!!o} onClose={close}>
+        {o && <div className="ex-sh-list"><p className="ex-k">{o.sym} {o.state}</p><h4>Method</h4><p>{o.what}</p><h4>Why it matters</h4><p>{o.why}</p><h4>In this case</h4><p>{o.here}</p></div>}
+      </Sheet>
+    </div>
+  );
+}
+
+type PhoneProps = SceneProps & { go: (n: number) => void };
+const PHONE_VIEWS = [P0, P1, P2, P3, P4, P5, P6, P7, P8, P9, P10, P11];
+
+function Intro({ onStart, onSkip }: { onStart: () => void; onSkip: () => void }) {
+  return (
+    <div className="ex-intro">
+      <Card className="ex-intro-card">
+        <span className="ex-k">How ClinicalGuard works</span>
+        <h2 className="font-serif">Physicians write the cases. AI answers are scored against them.</h2>
+        <p>Follow one real case, acute heart failure, from the physician's vignette to the final score. About two minutes.</p>
+        <p className="ex-small ex-intro-key"><span><i>●</i> done by a physician</span><span><i>○</i> physician review still needed</span></p>
+        <div className="ex-intro-act"><button className="ex-end-btn" onClick={onStart}>Start</button><button className="ex-end-link dk" onClick={onSkip}>Skip to the result</button></div>
+      </Card>
+    </div>
+  );
+}
+
 /* Scene change, after the Inspora reference "Interactive folding rooms": the
    next scene arrives from the direction of travel on the same surface, with one
    slow ease-in-out, instead of cutting or fading in place. */
@@ -494,6 +837,9 @@ function TopBar({ scene, a, v, setV, go }: { scene: number; a: Answer; v: string
 
 export function HowItWorks() {
   const init = useRef(readHash()).current;
+  const [intro, setIntro] = useState(() => !window.location.hash.includes("scene="));
+  const [physOpen, setPhysOpen] = useState(false);
+  const [capOpen, setCapOpen] = useState(false);
   const [scene, setScene] = useState(init.s);
   const [v, setV] = useState(init.v);
   const [stage, setStage] = useState<HTMLElement | null>(null);
@@ -503,7 +849,8 @@ export function HowItWorks() {
 
   const [dir, setDir] = useState(1);
   const go = useCallback((n: number) => setScene((s) => { const t = Math.max(0, Math.min(N - 1, n)); setDir(t >= s ? 1 : -1); return t; }), []);
-  useEffect(() => { window.history.replaceState(null, "", `#scene=${scene}&answer=${v}`); }, [scene, v]);
+  useEffect(() => { if (!intro) window.history.replaceState(null, "", `#scene=${scene}&answer=${v}`); }, [scene, v, intro]);
+  useEffect(() => { setPhysOpen(false); setCapOpen(false); }, [scene]);
   useLayoutEffect(() => {
     const h = document.querySelector("header");
     const set = () => root.current?.style.setProperty("--nav-h", `${h?.getBoundingClientRect().height ?? 64}px`);
@@ -521,6 +868,8 @@ export function HowItWorks() {
 
   const t0 = useRef<{ x: number; y: number } | null>(null);
   const View = SCENE_VIEWS[scene];
+  const PView = PHONE_VIEWS[scene];
+  const phys = PHYS[scene];
   return (
     <MotionConfig reducedMotion="user">
       <div className="ex" ref={root}>
@@ -531,17 +880,20 @@ export function HowItWorks() {
           <LayoutGroup>
             <AnimatePresence mode="wait" initial={false} custom={dir}>
               <motion.div key={scene} className="ex-scene" custom={dir} variants={PUSH} initial="enter" animate="center" exit="exit">
-                <View a={a} v={v} setV={setV} stage={stage} wide={wide} />
+                {wide ? <View a={a} v={v} setV={setV} stage={stage} wide={wide} /> : <PView a={a} v={v} setV={setV} stage={stage} wide={wide} go={go} />}
               </motion.div>
             </AnimatePresence>
           </LayoutGroup>
+          {intro && <Intro onStart={() => setIntro(false)} onSkip={() => { setIntro(false); go(N - 1); }} />}
         </main>
+        <nav className="ex-dots" aria-label="Scenes">{SCENES.map((s, i) => <button key={i} onClick={() => go(i)} className={`${i === scene ? "on" : ""} ${PHYS[i]?.mark ?? ""}`} aria-label={`Scene ${i}: ${s.t}`} aria-current={i === scene ? "step" : undefined} />)}</nav>
         <footer className="ex-cap">
           <button className="ex-nav" onClick={() => go(scene - 1)} disabled={scene === 0} aria-label="Previous scene">←</button>
           <AnimatePresence mode="wait">
             <motion.div key={scene} className="ex-cap-t" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.25 }}>
               <h1 className="font-serif">{SCENES[scene].t}</h1>
-              <p>{SCENES[scene].l}</p>
+              {physOpen && phys ? <p className={`ex-phys-line ${phys.mark}`}>{phys.text}</p> : <p className={capOpen ? "full" : ""} onClick={() => setCapOpen((x) => !x)}>{SCENES[scene].l}</p>}
+              <PhysChip p={phys} open={physOpen} onToggle={() => setPhysOpen((x) => !x)} />
             </motion.div>
           </AnimatePresence>
           {scene < N - 1 ? (

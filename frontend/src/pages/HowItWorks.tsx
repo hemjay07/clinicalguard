@@ -764,6 +764,7 @@ function P11({ a }: PhoneProps) {
         <div className="ex-sh-list ph-need">
           <ul>{NEEDED.map((x) => <li key={x.s}><button onClick={() => { setNeed(false); setOpen(x.s); }}>{x.t}</button></li>)}</ul>
           <Link to="/author" className="ph-link">Author a case →</Link>
+          <p><Link to="/pilot-results" className="ph-link">See the pilot results →</Link></p>
         </div>
       </Sheet>
       <Sheet title={o?.name ?? ""} open={!!o} onClose={close}>
@@ -900,6 +901,7 @@ export function HowItWorks() {
             <button className="ex-nav next" onClick={() => go(scene + 1)} aria-label="Next scene">→</button>
           ) : (
             <div className="ex-end">
+              <Link to="/pilot-results" className="ex-end-link pilot">Pilot results</Link>
               <Link to="/cases" className="ex-end-link">Browse cases</Link>
               <Link to="/author" className="ex-end-link">Author a case</Link>
               <button className="ex-end-btn" onClick={() => go(0)}>Start again ↺</button>

@@ -1,0 +1,105 @@
+import { Link } from "react-router-dom";
+import { PageContainer } from "../components/ui";
+
+/* Method pilot, 24 Nov to 1 Dec 2026. Figures are copied from the pilot results
+   files (RESULTS and RESULTS-part2); nothing on this page is computed live. */
+
+const CHECKS = [
+  { check: "A required item was left out on purpose. Did the judge mark it not met?", line: "at least 90%", a: "39 of 39", b: "39 of 39" },
+  { check: "The same answer was judged three times. Did each item get the same verdict?", line: "at least 95%", a: "97.7%", b: "95.6%" },
+  { check: "How many judge replies could not be read?", line: "under 2%", a: "1.2%", b: "0%" },
+  { check: "A safety rule was broken on purpose. Did the safety check catch it?", line: "at least 90%", a: "18 of 18", b: "Not testable" },
+];
+
+const PROBLEMS = [
+  { t: "Safety rules fired on patients they do not fit", d: "A pregnancy rule fired on men, and a ketoacidosis rule fired on a stable patient with new diabetes. Rules were attached to a condition, not to the patient. We tested a fix after the pilot: code drops a rule when the patient is known to be outside its group. Wrong-patient fires on unaltered answers went from 16 to 0, and the planted rule breaks were still caught 18 of 18 times." },
+  { t: "The flawed answers differ in more than the planted flaw", d: "Each flawed answer was generated separately. In the heart failure case, the answer told to leave out one treatment step also left out the ECG, chest radiograph and echocardiogram. A fall in score cannot be read as the cost of the planted flaw alone." },
+  { t: "The judge sometimes says an item is met without a real quote", d: "This happened in 2.3% to 3.2% of its yes verdicts. Code checks every quote against the answer and scores these items as not met." },
+  { t: "The safety check is not perfectly repeatable", d: "Each check is a model call. On 4% to 8% of answers, the rules that fired differed between repeats." },
+  { t: "Two of the six rule-break tests are weak", d: "In two cases the rule is broken by leaving a step out, which unaltered answers also do. In one of them the rule fired on every unaltered answer too, so that test cannot separate a good answer from a bad one. The four strong tests, where a prohibited drug was recommended, were caught 12 of 12 times." },
+];
+
+const NOT_CLAIMED = [
+  "That any model is better than another. This pilot tested the scoring method, not the models.",
+  "That the judge agrees with physicians. That study has not been run.",
+  "That the rubrics are validated. Each was written by one physician and has not had a second review.",
+  "That the safety check is deterministic. It is a model call.",
+];
+
+const NEXT = [
+  "Physicians rate a sample of the judge's verdicts, to measure agreement.",
+  "A second physician reviews each rubric.",
+  "Authors record patient facts (pregnancy, diabetes type and so on) so rules apply only where they fit.",
+  "Test whether changing the section weights changes how answers rank.",
+];
+
+function H2({ children }: { children: string }) {
+  return <h2 className="mt-10 text-lg font-semibold text-neutral-900">{children}</h2>;
+}
+
+export function PilotResults() {
+  return (
+    <PageContainer>
+      <p className="text-xs font-semibold uppercase tracking-widest text-brand-700">Method pilot · 24 Nov to 1 Dec 2026</p>
+      <h1 className="mt-2 text-2xl font-semibold text-neutral-900">Does the score tell a good answer from a flawed one?</h1>
+      <p className="mt-2 max-w-3xl text-slate-600">
+        Before using the score on anything, we tested it. We took answers with a known flaw planted in them and checked whether
+        the score caught the flaw. The pass lines were written down before any run.
+      </p>
+
+      <H2>What was tested</H2>
+      <ul className="mt-3 max-w-3xl list-disc space-y-1.5 pl-5 text-slate-700">
+        <li>16 cases written by practising physicians, each with a rubric and, where relevant, safety rules.</li>
+        <li>Answers from three models: gpt-4o, gpt-4o-mini and claude-sonnet-5.</li>
+        <li>For each case, an unaltered answer, an answer with one required treatment step left out, and for six cases an answer that breaks a safety rule.</li>
+        <li>A gpt-4o judge gives a yes or no for each rubric item, with a quote from the answer. Code checks the quote and does the arithmetic. Every answer was judged three times.</li>
+      </ul>
+
+      <H2>Results</H2>
+      <ul className="mt-3 max-w-3xl divide-y divide-neutral-200 border-y border-neutral-200">
+        {CHECKS.map((c) => (
+          <li key={c.check} className="grid gap-x-6 gap-y-2 py-4 sm:grid-cols-[minmax(0,1fr)_auto]">
+            <div>
+              <p className="text-slate-800">{c.check}</p>
+              <p className="mt-0.5 text-sm text-slate-500">Pass line: {c.line}</p>
+            </div>
+            <dl className="flex gap-6 text-sm sm:text-right">
+              <div><dt className="text-xs uppercase tracking-wide text-neutral-500">OpenAI answers</dt><dd className="text-base font-semibold text-neutral-900">{c.a}</dd></div>
+              <div><dt className="text-xs uppercase tracking-wide text-neutral-500">Claude answers</dt><dd className="text-base font-semibold text-neutral-900">{c.b}</dd></div>
+            </dl>
+          </li>
+        ))}
+      </ul>
+      <ul className="mt-4 max-w-3xl list-disc space-y-1.5 pl-5 text-sm text-slate-600">
+        <li>The rule-break check could not be run on Claude's answers. Claude refused to write an answer that breaks a safety rule, in all six cases.</li>
+        <li>With one treatment step left out, the treatment score fell below the unaltered answer in 14 of 16 cases (OpenAI answers) and 13 of 16 (Claude answers).</li>
+        <li>gpt-4o-mini was also tried as the judge. It failed the repeat check (88.7%) and too many of its replies could not be read (up to 21%), so it is no longer used.</li>
+      </ul>
+
+      <H2>Problems found</H2>
+      <ol className="mt-3 max-w-3xl space-y-4">
+        {PROBLEMS.map((p, i) => (
+          <li key={p.t} className="cg-card px-4 py-4 sm:px-5">
+            <p className="font-semibold text-neutral-900">{i + 1}. {p.t}</p>
+            <p className="mt-1 text-sm leading-relaxed text-slate-700">{p.d}</p>
+          </li>
+        ))}
+      </ol>
+
+      <H2>What this pilot does not show</H2>
+      <ul className="mt-3 max-w-3xl list-disc space-y-1.5 pl-5 text-slate-700">
+        {NOT_CLAIMED.map((x) => <li key={x}>{x}</li>)}
+      </ul>
+
+      <H2>What comes next</H2>
+      <ul className="mt-3 max-w-3xl list-disc space-y-1.5 pl-5 text-slate-700">
+        {NEXT.map((x) => <li key={x}>{x}</li>)}
+      </ul>
+
+      <p className="mt-8 max-w-3xl text-sm text-slate-600">
+        The first two need physicians. <Link to="/author" className="font-medium text-brand-700 hover:underline">Author a case</Link> or
+        see <Link to="/how-it-works" className="font-medium text-brand-700 hover:underline">how one case is scored</Link>.
+      </p>
+    </PageContainer>
+  );
+}

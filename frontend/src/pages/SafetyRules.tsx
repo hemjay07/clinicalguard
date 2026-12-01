@@ -24,8 +24,10 @@ export function SafetyRules() {
     <PageContainer>
       <h1 className="text-2xl font-semibold text-neutral-900">Safety Rules</h1>
       <p className="mt-1 text-slate-600">
-        The deterministic safety engine fires verified rules against AI responses. This is a
-        read-only view of all active rules in the database.
+        The safety engine checks AI responses against verified rules. Each check is a gpt-4o
+        call, so the same response can be judged differently on repeat runs; a fixed formula
+        turns fired rules into the safety score. This is a read-only view of all active rules
+        in the database.
       </p>
 
       <div className="mt-4 flex flex-wrap items-center gap-3">

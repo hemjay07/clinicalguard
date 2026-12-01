@@ -932,10 +932,14 @@ def test_draft_timestamps_carry_utc_offset(client):
 # --- ADR-035: Expected tier on core screens + section-fill stats -------------
 
 @pytest.fixture
-def owner_client(db_session):
+def owner_client(db_session, monkeypatch):
     """Authenticated client whose user is the owner (aggregate-read access).
     The owner row already exists in the shared DB, so reuse it rather than
     inserting a duplicate email."""
+    # OWNER_EMAIL has no default in code. Where it is not set (CI, a fresh clone),
+    # use a test identity rather than create a user with an empty email.
+    if not settings.owner_email:
+        monkeypatch.setattr(settings, "owner_email", "owner-test@example.com")
     owner = db_session.query(User).filter(User.email == settings.owner_email).first()
     if owner is None:
         owner = make_user(db_session, settings.owner_email, "Owner")

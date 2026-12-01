@@ -29,8 +29,8 @@ Start command: `uvicorn clinicalguard.api.main:app --host 0.0.0.0 --port $PORT`
 4. Add the secret environment variables (values are in your local `.env`):
    `DATABASE_URL`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, and
    `SUPABASE_URL` (`https://sgkyiistoezuvsdfwzqg.supabase.co`). `OWNER_EMAIL`
-   is optional (defaults to the owner's Google email — the identity allowed
-   to read aggregate results, ADR-031). Leave `FRONTEND_ORIGIN`
+   is the one account allowed to read aggregate results (ADR-031). It has no
+   default: if it is not set, no account has owner access. Leave `FRONTEND_ORIGIN`
    empty for now — set it after the frontend is deployed.
    `SESSION_SECRET_KEY`/`COOKIE_SECURE` from ADR-030 are no longer read and
    can be deleted.

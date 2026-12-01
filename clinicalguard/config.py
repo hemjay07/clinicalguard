@@ -11,7 +11,8 @@ class Settings(BaseSettings):
     # The one owner identity (ADR-031): the verified account allowed to read
     # results in aggregate (all cases, all decomposition responses). Not a
     # roles system — owner-vs-rater is the only access distinction.
-    owner_email: str = "mujeebopabode07@gmail.com"
+    # Set OWNER_EMAIL in the environment. Left empty, no account has owner access.
+    owner_email: str = ""
 
     model_config = {
         "env_file": ".env",

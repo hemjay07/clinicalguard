@@ -16,6 +16,7 @@ const REFERENCE_LINKS = [
   { to: "/about", label: "The framework" },
   { to: "/how-it-works", label: "How it works" },
   { to: "/pilot-results", label: "Pilot results" },
+  { to: "/example-cases", label: "Example cases" },
   { to: "/conditions", label: "Conditions" },
   { to: "/safety-rules", label: "Safety rules" },
   { to: "/methodology", label: "Methodology" },

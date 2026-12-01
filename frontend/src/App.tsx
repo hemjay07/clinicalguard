@@ -20,6 +20,7 @@ import { Spinner, PageContainer } from "./components/ui";
 import { HowItWorks } from "./pages/HowItWorks";
 import { PilotResults } from "./pages/PilotResults";
 import { NotFound } from "./pages/NotFound";
+import { ExampleCases } from "./pages/ExampleCases";
 import { Privacy } from "./pages/Privacy";
 import { SiteFooter } from "./components/SiteFooter";
 
@@ -37,7 +38,7 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
 // Browser tab titles. Longest matching prefix wins; unknown addresses get the site name.
 const TITLES: [string, string][] = [
   ["/how-it-works", "How one case is scored"], ["/pilot-results", "Pilot results"], ["/methodology", "Methodology"],
-  ["/about", "The framework"], ["/conditions", "Conditions"], ["/safety-rules", "Safety rules"], ["/privacy", "Privacy"],
+  ["/about", "The framework"], ["/conditions", "Conditions"], ["/safety-rules", "Safety rules"], ["/privacy", "Privacy"], ["/example-cases", "Example cases"],
   ["/login", "Sign in"], ["/author", "Author a case"], ["/cases", "Cases"], ["/decompose", "Rating task"], ["/feedback", "Feedback"],
 ];
 // Full-height tools keep the screen to themselves.
@@ -72,6 +73,7 @@ function AppRoutes() {
           <Route path="/feedback" element={<RequireAuth><Feedback /></RequireAuth>} />
           <Route path="/eval-dashboard" element={<Navigate to="/pilot-results" replace />} />
           <Route path="/privacy" element={<Privacy />} />
+          <Route path="/example-cases" element={<ExampleCases />} />
           <Route path="/methodology" element={<Methodology />} />
           <Route path="/about" element={<About />} />
           <Route path="/how-it-works" element={<HowItWorks />} />

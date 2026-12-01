@@ -324,3 +324,8 @@ html {
 @media (max-width:899px) { .ex-intro-card { padding:20px; } .ex-intro-card h2 { font-size:22px; } .ex-intro-list { font-size:14px; } }
 .ex > .ex-intro { z-index:6; overflow-y:auto; }
 @media (max-width:899px) { .ex-intro-card { padding:18px; } .ex-intro-card h2 { font-size:20px; margin-bottom:8px; } .ex-intro-card p { font-size:14.5px; } .ex-intro-card .ex-intro-three { margin-top:10px; } .ex-intro-key { margin-top:10px; } .ex-intro-act { margin-top:14px; } }
+/* The intro never hides its buttons: on a short screen the text scrolls and Start stays in view. */
+.ex-intro-card { display:flex; flex-direction:column; max-height:calc(100% - 24px); }
+.ex-intro-body { overflow-y:auto; min-height:0; overscroll-behavior:contain; }
+.ex-intro-act { flex:none; }
+.ex > .ex-intro { overflow:hidden; }

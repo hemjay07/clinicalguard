@@ -95,6 +95,9 @@ export function NavBar() {
   const composing =
     location.pathname.startsWith("/author/compose") || /^\/cases\/[^/]+\/edit$/.test(location.pathname);
   const { user, logout } = useAuth();
+  // The rating task is a research task for invited raters. Show its link to the owner and
+  // to doctors who said they want to help further; anyone sent the address can still open it.
+  const showRating = !!user && (user.is_owner || user.contribute_opt_in);
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<ViewMode>(getAuthorView);
@@ -120,7 +123,7 @@ export function NavBar() {
                   {l.label}
                 </NavLink>
               ))}
-              {user && (
+              {showRating && (
                 <NavLink to="/decompose" className={desktopLinkClass}>Rating task</NavLink>
               )}
               <Dropdown trigger="Reference" active={referenceActive}>
@@ -222,7 +225,7 @@ export function NavBar() {
               {l.label}
             </NavLink>
           ))}
-          {user && (
+          {showRating && (
             <NavLink to="/decompose" className={mobileLinkClass}>Rating task</NavLink>
           )}
 

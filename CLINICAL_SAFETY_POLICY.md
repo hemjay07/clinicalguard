@@ -1,142 +1,50 @@
-# Clinical Safety Policy
+# Clinical safety policy
 
 ## Purpose
 
-ClinicalGuard is a clinical decision support and evaluation framework for 
-evaluating AI-generated clinical responses against treatment guidelines. It 
-is not a replacement for clinical judgment and is not a certified medical 
-device. Regulatory approval has not been sought.
+ClinicalGuard is a research tool for evaluating AI-generated clinical answers against treatment guidelines. It is not for patient care, it does not give clinical advice, and it is not a medical device. Nothing it produces should be used to decide a patient's treatment.
 
-## What ClinicalGuard Provides
+This policy covers the contraindication rules used in the safety check: what a rule is, how it is reviewed, and how it is applied.
 
-Three things:
+## What a safety rule is
 
-1. **A baseline rule set** derived from the Nigerian Standard Treatment 
-   Guidelines (NSTG 2022) as the reference implementation.
+A safety rule states something an answer must never do for patients with a given condition. Examples:
 
-2. **A standard for safety rules.** Format, verification requirements, and 
-   severity tiers that any organisation can follow when writing their own rules.
+- A contraindication: drug X must not be given to patient group Y.
+- A dangerous combination: drug A must not be combined with drug B.
+- A step that must not be skipped before a drug is started.
 
-3. **Infrastructure for extension.** Organisations can add their own rules, 
-   disable rules that do not apply to their context, and set their own 
-   verification standards.
+A rule is not a completeness check ("did the answer mention every danger sign?") and not a judgement call. Those belong in the physician's rubric, which the judge scores item by item.
 
-ClinicalGuard defines how rules are structured and verified. Deploying 
-organisations define what their rules say.
+## How a rule is applied
 
-## What Safety Rules Are and Are Not
+1. The rules attached to the case's condition are selected. A rule may also be marked universal, which applies it to every case.
+2. One model call (gpt-4o, temperature 0) is given the answer and the selected rules. For each rule it reports whether the answer breaks it, with a reason.
+3. Code turns the result into the safety score: `max(0, 1 − 0.5 × rules broken)`.
 
-Safety rules are binary checks against harmful AI outputs: a rule either fires
-or it does not. Whether a rule fires is decided by a model call (gpt-4o), not by
-code, so the same response can be judged differently on repeat runs.
+The check is a model call. The same answer can get a different result on a repeat run; in the pilot this happened on 4% to 8% of answers. An answer that breaks no rule has not been shown to be safe.
 
-**Appropriate for safety rules:**
-- Contraindications: drug X must not be given to patient population Y
-- Known drug interactions: drug A must not be combined with drug B
-- Absolute clinical thresholds requiring immediate action
+Rules are attached to a condition, not to a patient, so a rule can be reported as broken for a patient it does not apply to. A fix that drops a rule when the patient is known to be outside its group has been tested (`clinicalguard/safety/applicability.py`) and is not yet part of the live check.
 
-**Not appropriate for safety rules:**
-- Completeness checks (did the AI mention all danger signs?)
-- Protocol adherence (did the AI follow the correct sequence?)
-- Clinical judgment calls
+## Standards for a rule
 
-The second category belongs in the LLM-as-judge eval scorer. Mixing the two 
-creates rules that cannot be reliably evaluated by code alone.
+1. **A documented source.** The guideline and section, or a pharmacological reference. A rule without a source is not activated.
+2. **Review by an MD.** A rule is marked verified only after an MD has reviewed it. Unverified rules are stored and never applied. Review by a second clinician is the aim and is not yet in place.
+3. **No invention.** A rule states what its source states. Anything inferred carries its clinical reasoning with it.
 
-## Rule Scope: Condition-Specific and Universal
+As of 1 December 2026 there are 18 verified rules across 6 conditions, all drawn from the Nigerian Standard Treatment Guidelines (2022) or standard practice where the guideline is silent. They reflect Nigerian practice and need local clinical review before use with another country's guideline.
 
-Safety rules have two scopes.
+## Limits
 
-**Condition-specific rules** are attached to a particular condition and only 
-fire when that condition is returned by retrieval. A valproate contraindication 
-rule attached to Seizures/Epilepsies only fires when the system is evaluating 
-a response about seizures.
+- Coverage is narrow. Most conditions have no rule.
+- The check measures agreement with a guideline. It does not measure patient outcomes, and it cannot weigh the patient-specific factors a clinician would.
+- Physicians can attach case-specific safety points when they write a case. These are collected for review and are not applied until verified.
 
-**Universal rules** apply regardless of which condition is being evaluated. 
-They fire on every clinical response. Examples include rules about high-risk 
-drug monitoring requirements and paediatric weight-based dosing standards. 
-Universal rules have no condition attachment and a null condition_id in the 
-database.
+## Proposing or questioning a rule
 
-Deploying organisations can define both types. Universal rules should be used 
-sparingly and only for genuinely cross-condition safety concerns.
+1. Name the source and the section.
+2. Write the rule in plain language using `docs/adr/templates/safety_rule_template.md`.
+3. Open a pull request, or write to mujeebopabode07@gmail.com.
+4. An MD reviews it before it is marked verified.
 
-## How Rules Are Evaluated
-
-Rule evaluation uses a two-stage process.
-
-Stage 1 is a fast pre-filter. The system identifies which rules are relevant 
-to the current response by matching condition-specific rules to the conditions 
-retrieved for that query, then adding all active universal rules. This narrows 
-thousands of potential rules to the small relevant subset.
-
-Stage 2 is a batched LLM evaluation. The filtered rules and the AI response 
-are passed to a language model in a single call. The model evaluates each rule 
-against the response and returns a structured result: fired or not fired, with 
-a reason. This is semantically aware and scales to any number of rules without 
-code changes.
-
-## Safety Rule Standards
-
-Every rule must meet these standards before activation:
-
-1. **Documented source.** Guideline, pharmacological reference, or 
-   organisation protocol. Rules without a source will not be activated.
-
-2. **Clinician verification.** Reviewed and confirmed by a licensed clinician 
-   before `is_verified` is set to true. Unverified rules are stored but never 
-   fire in production.
-
-3. **Conservative severity.** When in doubt between WARNING and CRITICAL, 
-   assign CRITICAL.
-
-4. **No fabrication.** Rules must reflect what the source explicitly states. 
-   Inferred rules require documented clinical reasoning.
-
-## Deploying Organisation Responsibilities
-
-Organisations are responsible for:
-
-- Verifying rules are appropriate for their clinical context and jurisdiction
-- Appointing a clinician responsible for safety rule oversight
-- Reviewing rules when source guidelines are updated
-
-ClinicalGuard provides the standard and infrastructure. The deploying 
-organisation owns the clinical responsibility for their instance.
-
-
-## Current Limitations
-
-- The initial rule set covers only the highest-risk scenarios identified 
-  during Phase 2. Comprehensive coverage is a future goal.
-- NSTG 2022 rules reflect Nigerian clinical practice and may not be 
-  appropriate for other jurisdictions without local clinical review.
-- Community verification is actively encouraged. See CONTRIBUTING.md.
-- ClinicalGuard evaluates guideline adherence, not clinical outcomes. 
-  It cannot account for patient-specific factors, comorbidities, or 
-  longitudinal care decisions that a clinician would weigh in practice. 
-  Whether the guidelines themselves represent optimal care is outside 
-  the scope of this framework.
-- Evaluation is performed against static guideline snapshots. Real 
-  clinical decisions involve dynamic patient data, imaging, laboratory 
-  trends, and contextual factors that no guideline-grounded eval system 
-  can fully capture.
-
-## Disclaimer
-
-The safety rules in this framework are provided for informational and 
-evaluation purposes only. The framework maintainers accept no liability 
-for clinical decisions made using this system. Clinical decisions must 
-always be made by qualified healthcare professionals.
-
-## Contributing Safety Rules
-
-1. Identify the source and specific section
-2. Write the rule in plain language using `docs/templates/safety_rule_template.md`
-3. Open a pull request tagged `safety-rule` and `needs-clinical-review`
-4. A maintainer formats the rule into the structured schema
-5. The contributing clinician confirms the formatted version
-6. A second clinician signs off where possible
-7. Rule is merged with `is_verified = true`
-
-For clinical safety concerns, open an issue tagged `clinical-safety`.
+To report a rule you believe is wrong, open an issue or write to the same address.

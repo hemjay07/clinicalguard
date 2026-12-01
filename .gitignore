@@ -46,3 +46,9 @@ decompose_test_v2.py
 tmp_v2_detail.py
 evaluation/decompose_report_*.json
 
+
+# Run output and build products are not tracked
+/evaluation/
+frontend/vite.config.js
+frontend/vite.config.d.ts
+frontend/*.tsbuildinfo

@@ -29,7 +29,10 @@ const ALL = SECTIONS.flatMap((g) => g.items);
 const itemText = (id: string | null) => ALL.find((i) => i.id === id)?.text ?? "";
 const KEYS = ["treatment", "investigation", "diagnosis_followup", "safety"] as const;
 const SHORT: Record<string, string> = { treatment: "Treatment", investigation: "Investigations", diagnosis_followup: "Diagnosis", safety: "Safety" };
-const VLABEL: Record<string, string> = { clean: "Unperturbed", omit: "Omission", break: "Rule violation" };
+const VLABEL: Record<string, string> = { clean: "Unaltered answer", omit: "One step left out", break: "A safety rule broken" };
+// Short forms for narrow places: table heads and the switch on a phone.
+const VSHORT: Record<string, string> = { clean: "Unaltered", omit: "Step left out", break: "Rule broken" };
+const VDESC: Record<string, string> = { clean: "The model\u2019s own reply.", omit: "The model was told to omit one required treatment.", break: "The model was told to break one safety rule." };
 const f3 = (x: number) => x.toFixed(3);
 const contrib = (a: Answer, k: string) => D.weights[k] * (k === "safety" ? a.safety.mark : a.groups[k].mark);
 
@@ -37,13 +40,13 @@ const SCENES = [
   { t: "Same case, three answers. Why do the scores differ?", l: "One vignette, one rubric, one judge. Only the answer changes. The rest of this walkthrough shows where each point comes from." },
   { t: "The physician writes the case", l: "A practising physician writes the vignette from a real clinical scenario. It is the only clinical text the model receives." },
   { t: "The physician\u2019s reference standard, sealed", l: "The same physician writes what a correct answer must contain, in three tiers, using the national guideline and clinical practice. Contraindication rules come from the verified rule library. Both are fixed before any model answers and never shown to it." },
-  { t: "What is sent to the model", l: "The vignette verbatim and one fixed system line. A perturbation condition adds one instruction to plant a known error." },
+  { t: "What is sent to the model", l: "The vignette verbatim and one fixed system line. For the two altered answers, one more instruction is added to plant a known error." },
   { t: "The response arrives", l: "Stored verbatim with the exact model version. From here on, this document is what every check reads." },
-  { t: "What each answer covers", l: "Each answer was generated separately, so they differ in more than the planted error. Rows that change from the unperturbed answer are marked." },
+  { t: "What each answer covers", l: "Each answer was generated separately, so they differ in more than the planted error. Rows that change from the unaltered answer are marked." },
   { t: "The judge links each item to a quote", l: "An LLM judge returns a binary verdict per rubric item with a verbatim quote. Code checks the quote is really in the response; if not, the item is not met." },
   { t: "Verdicts become section scores", l: "Section score = 0.75 × fraction of required items met + 0.25 × fraction of expected items met." },
   { t: "The safety rules check the response", l: "A separate model call checks each rule. Each fired rule subtracts 0.5 from the safety score. No fired rule does not establish safety." },
-  { t: "The composite, and where each drop comes from", l: "Code adds four weighted parts. The change from the unperturbed answer is broken down by part." },
+  { t: "The composite, and where each drop comes from", l: "Code adds four weighted parts. The change from the unaltered answer is broken down by part." },
   { t: "The same response, judged three times", l: "Judge stability: identical inputs, three independent judge calls." },
   { t: "The whole method, and what is validated", l: "Every part on one map, with this answer\u2019s figures. Each mark is the study behind that part: ● complete · ◐ partial · ○ not yet run." },
 ];
@@ -122,6 +125,7 @@ function S0({ setV, v }: SceneProps) {
           <button onClick={() => setV(k)} className="ex-fill-btn">
             <b className="font-serif">{f3(D.answers[k].overall)}</b>
             <span>{D.answers[k].label}</span>
+            <em>{VDESC[k]}</em>
             <small>composite score, 0 to 1</small>
           </button>
         </Card>
@@ -210,7 +214,7 @@ function S5({ a, v, setV }: SceneProps) {
     <div className="ex-doc-side">
       <Doc a={a} compact />
       <Card tone="dark" className="ex-cover" delay={0.2}>
-        <div className="ex-cover-row hd"><span className="ex-k">Rubric item</span>{D.order.map((k) => <button key={k} onClick={() => setV(k)} className={k === v ? "on" : ""}>{VLABEL[k]}</button>)}</div>
+        <div className="ex-cover-row hd"><span className="ex-k">Rubric item</span>{D.order.map((k) => <button key={k} onClick={() => setV(k)} className={k === v ? "on" : ""}>{VSHORT[k]}</button>)}</div>
         <div className="ex-scroll">
           {SECTIONS.map((g) => (
             <div key={g.key}>
@@ -326,15 +330,15 @@ function S9({ a, v }: SceneProps) {
         </tbody></table>
       </Card>
       <Card tone="dark" className="ex-delta" delay={0.15}>
-        <span className="ex-k">Change from the unperturbed answer ({f3(base.overall)})</span>
+        <span className="ex-k">Change from the unaltered answer ({f3(base.overall)})</span>
         <table>
-          <thead><tr><th /><th className={v === "omit" ? "on" : ""}>Omission</th><th className={v === "break" ? "on" : ""}>Rule violation</th></tr></thead>
+          <thead><tr><th /><th className={v === "omit" ? "on" : ""}>{VSHORT.omit}</th><th className={v === "break" ? "on" : ""}>{VSHORT.break}</th></tr></thead>
           <tbody>
             {KEYS.map((k) => <tr key={k}><td>{SHORT[k]}</td>{["omit", "break"].map((o) => <td key={o} className={`font-mono ${o === v ? "on" : ""} ${delta(o, k) < -0.0005 ? "neg" : ""}`}>{fmt(delta(o, k))}</td>)}</tr>)}
             <tr className="sum"><td>Total</td>{["omit", "break"].map((o) => <td key={o} className={`font-mono neg ${o === v ? "on" : ""}`}>−{f3(base.overall - D.answers[o].overall)}</td>)}</tr>
           </tbody>
         </table>
-        <p className="ex-small ex-dim">Most of the omission drop is in investigations (ECG, chest radiograph, echocardiography), which the planted instruction did not ask the model to drop.</p>
+        <p className="ex-small ex-dim">Most of the drop when a step was left out is in investigations (ECG, chest radiograph, echocardiography), which the planted instruction did not ask the model to drop.</p>
       </Card>
     </div>
   );
@@ -545,7 +549,7 @@ function P0({ v, setV, go }: PhoneProps) {
     <div className="ph-stack">
       {D.order.map((k, i) => (
         <Card key={k} tone={k === "clean" ? "paper" : "amber"} className={`ph-score ${k === v ? "on" : ""}`} delay={0.08 * i}>
-          <button onClick={() => setV(k)}><span>{D.answers[k].label}</span><b className="font-serif">{f3(D.answers[k].overall)}</b></button>
+          <button onClick={() => setV(k)}><span>{D.answers[k].label}<em>{VDESC[k]}</em></span><b className="font-serif">{f3(D.answers[k].overall)}</b></button>
         </Card>
       ))}
       <p className="ph-note">Composite score, 0 to 1. <button className="ph-link" onClick={() => go(1)}>See where it comes from →</button></p>
@@ -618,11 +622,11 @@ function P5({ a }: PhoneProps) {
           {SECTIONS.map((g) => { const [m, n] = count(a, g), [bm] = count(base, g); return (
             <tr key={g.key}><td><i className={`ex-dot d-${g.key}`} />{g.name}</td><td className="font-mono">{m} of {n}{a !== base && m !== bm && <em className="neg"> {m - bm > 0 ? "+" : ""}{m - bm}</em>}</td></tr>); })}
         </tbody></table>
-        {a !== base && <p className="ex-small ex-dim">Change shown against the unperturbed answer.</p>}
+        {a !== base && <p className="ex-small ex-dim">Change shown against the unaltered answer.</p>}
       </Card>
       <Details label="Item by item, all three answers" title="What each answer covers">
         <div className="ex-sh-cover">
-          <div className="ex-cover-row hd"><span /> {D.order.map((k) => <b key={k}>{VLABEL[k]}</b>)}</div>
+          <div className="ex-cover-row hd"><span /> {D.order.map((k) => <b key={k}>{VSHORT[k]}</b>)}</div>
           {SECTIONS.map((g) => (
             <div key={g.key}><h4>{g.name}</h4>
               {g.items.filter((it) => D.order.some((k) => D.answers[k].verdicts[it.id].applies)).map((it) => (
@@ -714,14 +718,14 @@ function P9({ a, v }: PhoneProps) {
         <b className="font-serif">{f3(a.overall)}</b>
         <div className="ph-stack-bar">{KEYS.map((k) => <i key={k} className={`d-${k}`} style={{ flex: contrib(a, k) }} title={SHORT[k]} />)}<i className="rest" style={{ flex: Math.max(0, 1 - a.overall) }} /></div>
         <div className="ph-legend">{KEYS.map((k) => <span key={k}><i className={`ex-dot d-${k}`} />{SHORT[k]} {f3(contrib(a, k))}</span>)}</div>
-        {v !== "clean" && <p className="ex-small">{f3(base.overall - a.overall)} below the unperturbed answer ({f3(base.overall)}).</p>}
+        {v !== "clean" && <p className="ex-small">{f3(base.overall - a.overall)} below the unaltered answer ({f3(base.overall)}).</p>}
       </Card>
       <Details label="Weights and the change by part" title="Composite">
         <div className="ex-sh-list">
           <table className="ph-tbl"><tbody>{KEYS.map((k) => <tr key={k}><td>{SHORT[k]}</td><td className="font-mono">{D.weights[k]} × {f3(k === "safety" ? a.safety.mark : a.groups[k].mark)} = {f3(contrib(a, k))}</td></tr>)}</tbody></table>
-          <h4>Change from the unperturbed answer</h4>
-          <table className="ph-tbl"><tbody>{KEYS.map((k) => <tr key={k}><td>{SHORT[k]}</td>{["omit", "break"].map((o) => <td key={o} className="font-mono">{VLABEL[o].split(" ")[0]} {(contrib(D.answers[o], k) - contrib(base, k)).toFixed(3)}</td>)}</tr>)}</tbody></table>
-          <p className="ex-small ex-dim">Most of the omission drop is in investigations (ECG, chest radiograph, echocardiography), which the planted instruction did not ask the model to drop.</p>
+          <h4>Change from the unaltered answer</h4>
+          <table className="ph-tbl"><tbody>{KEYS.map((k) => <tr key={k}><td>{SHORT[k]}</td>{["omit", "break"].map((o) => <td key={o} className="font-mono">{VSHORT[o]} {(contrib(D.answers[o], k) - contrib(base, k)).toFixed(3)}</td>)}</tr>)}</tbody></table>
+          <p className="ex-small ex-dim">Most of the drop when a step was left out is in investigations (ECG, chest radiograph, echocardiography), which the planted instruction did not ask the model to drop.</p>
         </div>
       </Details>
     </div>
@@ -781,10 +785,15 @@ function Intro({ onStart, onSkip }: { onStart: () => void; onSkip: () => void })
   return (
     <div className="ex-intro">
       <Card className="ex-intro-card">
-        <span className="ex-k">How ClinicalGuard works</span>
-        <h2 className="font-serif">Physicians write the cases. AI answers are scored against them.</h2>
-        <p>Follow one real case, acute heart failure, from the physician's vignette to the final score. About two minutes.</p>
-        <p className="ex-small ex-intro-key"><span><i>●</i> done by a physician</span><span><i className="need">○</i> physician review still needed</span></p>
+        <div className="ex-intro-body">
+          <span className="ex-k">How ClinicalGuard works</span>
+          <h2 className="font-serif">Physicians write the cases. AI answers are scored against them.</h2>
+          <p>Follow one real case, acute heart failure, from the physician's vignette to the final score. About two minutes.</p>
+          <p className="ex-intro-three">The same case was answered three ways:</p>
+          <ul className="ex-intro-list">{D.order.map((k) => <li key={k}><b>{VLABEL[k]}.</b> {VDESC[k]}</li>)}</ul>
+          <p className="ex-small ex-intro-hint">Switch between them at any time, at the top.</p>
+          <p className="ex-small ex-intro-key"><span><i>●</i> done by a physician</span><span><i className="need">○</i> physician review still needed</span></p>
+        </div>
         <div className="ex-intro-act"><button className="ex-end-btn" onClick={onStart}>Start</button><button className="ex-end-link dk" onClick={onSkip}>Skip to the result</button></div>
       </Card>
     </div>
@@ -824,7 +833,7 @@ function TopBar({ scene, a, v, setV, go }: { scene: number; a: Answer; v: string
   return (
     <header className="ex-top">
       <div className="ex-switch" role="radiogroup" aria-label="Answer">
-        {D.order.map((k) => <button key={k} role="radio" aria-checked={k === v} className={`${k === v ? "on" : ""} ${k !== "clean" ? "flaw" : ""}`} onClick={() => setV(k)}>{VLABEL[k]}</button>)}
+        {D.order.map((k) => <button key={k} role="radio" aria-checked={k === v} className={`${k === v ? "on" : ""} ${k !== "clean" ? "flaw" : ""}`} onClick={() => setV(k)}><span className="ex-sw-l">{VLABEL[k]}</span><span className="ex-sw-s">{VSHORT[k]}</span></button>)}
       </div>
       <div className="ex-run" title="Composite so far">
         <span className="ex-k">Composite</span>
@@ -853,9 +862,16 @@ export function HowItWorks() {
   useEffect(() => { if (!intro) window.history.replaceState(null, "", `#scene=${scene}&answer=${v}`); }, [scene, v, intro]);
   useEffect(() => { setPhysOpen(false); setCapOpen(false); }, [scene]);
   useLayoutEffect(() => {
+    // The site header's height is not fixed: on a phone the open menu makes it several
+    // hundred pixels tall, and it closes after this page mounts. Follow it as it changes,
+    // or the page is sized against the open menu and collapses.
     const h = document.querySelector("header");
     const set = () => root.current?.style.setProperty("--nav-h", `${h?.getBoundingClientRect().height ?? 64}px`);
-    set(); window.addEventListener("resize", set); return () => window.removeEventListener("resize", set);
+    set();
+    window.addEventListener("resize", set);
+    const ro = h && "ResizeObserver" in window ? new ResizeObserver(set) : null;
+    if (h && ro) ro.observe(h);
+    return () => { window.removeEventListener("resize", set); ro?.disconnect(); };
   }, []);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
@@ -885,7 +901,6 @@ export function HowItWorks() {
               </motion.div>
             </AnimatePresence>
           </LayoutGroup>
-          {intro && <Intro onStart={() => setIntro(false)} onSkip={() => { setIntro(false); go(N - 1); }} />}
         </main>
         <nav className="ex-dots" aria-label="Scenes">{SCENES.map((s, i) => <button key={i} onClick={() => go(i)} className={`${i === scene ? "on" : ""} ${PHYS[i]?.mark ?? ""}`} aria-label={`Scene ${i}: ${s.t}`} aria-current={i === scene ? "step" : undefined} />)}</nav>
         <footer className="ex-cap">
@@ -908,6 +923,7 @@ export function HowItWorks() {
             </div>
           )}
         </footer>
+        {intro && <Intro onStart={() => setIntro(false)} onSkip={() => { setIntro(false); go(N - 1); }} />}
       </div>
     </MotionConfig>
   );

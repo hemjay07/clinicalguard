@@ -50,6 +50,8 @@ function AppRoutes() {
     const hit = TITLES.find(([p]) => pathname === p || pathname.startsWith(p + "/"));
     document.title = hit ? `${hit[1]} · ClinicalGuard` : "ClinicalGuard";
   }, [pathname]);
+  // A new page starts at the top. Links to a section (/methodology#open) are left to that page.
+  useEffect(() => { if (!window.location.hash) window.scrollTo(0, 0); }, [pathname]);
   const footer = !NO_FOOTER.some((p) => pathname.startsWith(p)) && !/^\/cases\/[^/]+\/edit/.test(pathname);
   // Start waking the free-tier backend the moment any page loads, so it's
   // usually warm by the time the user reaches a data page.

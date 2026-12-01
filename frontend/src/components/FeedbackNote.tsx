@@ -71,7 +71,7 @@ export function NoteLink({ flow, context, label = "Something unclear on this scr
         <>
           <div className="flex items-start justify-between gap-3">
             <p className="text-xs leading-relaxed text-neutral-500">
-              Jot it here and keep going, it helps me fix the tool. No need to wait for a reply.
+              Jot it here and keep going, it helps us fix the tool. No need to wait for a reply.
             </p>
             <button onClick={() => { setOpen(false); setState("idle"); }} aria-label="Close" className="text-neutral-400 hover:text-neutral-600">✕</button>
           </div>

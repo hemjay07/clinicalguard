@@ -106,8 +106,8 @@ function PhaseBar({ current, goTo, form }: { current: FlowStep; goTo: (id: strin
 // --- per-screen bodies ---------------------------------------------------------
 
 const SITUATIONAL_PLACEHOLDER: Record<string, string> = {
-  inv_situational: "CT abdomen — trigger: AI raises peritoneal signs or suspected surgical abdomen",
-  tx_situational: "IV sodium bicarbonate — trigger: AI raises severe acidosis with pH < 7.0",
+  inv_situational: "CT abdomen - trigger: AI raises peritoneal signs or suspected surgical abdomen",
+  tx_situational: "IV sodium bicarbonate - trigger: AI raises severe acidosis with pH < 7.0",
 };
 
 // Two worked lines, one of each shape the question asks for: a thing the AI
@@ -230,7 +230,7 @@ function ScreenBody({ screen, form, set, toggleArchetype, onEnter, showSafetyPro
         <div>
           <textarea {...textareaProps("query", 5, "A realistic scenario, 1 to 3 sentences, ending with what you're asking for.")} autoFocus />
           <InlineExample text={QUERY_EXAMPLE} />
-          <div className="mt-2"><GuidanceIcon title="Writing the clinical query" text={QUERY_GUIDANCE} /> <span className="text-xs text-neutral-400">Full guidance</span></div>
+          <div className="mt-2"><GuidanceIcon title="Writing the clinical scenario" text={QUERY_GUIDANCE} /> <span className="text-xs text-neutral-400">Full guidance</span></div>
         </div>
       );
     case "evaluates":
@@ -285,9 +285,9 @@ function ScreenBody({ screen, form, set, toggleArchetype, onEnter, showSafetyPro
       const key = screen.kind as "inv_situational" | "tx_situational";
       return (
         <div>
-          <p className="cg-help mb-1.5">Format: [item] — trigger: [what the AI raises that activates the requirement]</p>
+          <p className="cg-help mb-1.5">Format: [item] - trigger: [what the AI says that makes it needed]</p>
           <textarea {...textareaProps(key, 3, SITUATIONAL_PLACEHOLDER[key])} />
-          <div className="mt-2"><GuidanceIcon title="Situational triggers" text={TRIGGER_GUIDANCE} /> <span className="text-xs text-neutral-400">How triggers are checked</span></div>
+          <div className="mt-2"><GuidanceIcon title="Items for some situations only" text={TRIGGER_GUIDANCE} /> <span className="text-xs text-neutral-400">How triggers are checked</span></div>
         </div>
       );
     }
@@ -313,8 +313,8 @@ function ScreenBody({ screen, form, set, toggleArchetype, onEnter, showSafetyPro
     case "escalation":
       return (
         <div>
-          <p className="cg-help mb-1.5">Format: [finding] — [escalation action]</p>
-          <textarea {...textareaProps("escalation", 4, "Rifampicin resistance on GeneXpert — escalate to MDR-TB pathway")} />
+          <p className="cg-help mb-1.5">Format: [finding] - [escalation action]</p>
+          <textarea {...textareaProps("escalation", 4, "Rifampicin resistance on GeneXpert - escalate to MDR-TB pathway")} />
         </div>
       );
     case "safety_harm": {
@@ -484,6 +484,9 @@ function ReviewScreen({ form, goTo, issues }: {
 
   return (
     <div>
+      <p className="mb-4 rounded-lg border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm text-neutral-600">
+        When you submit, the ClinicalGuard maintainers can read your case, with your name. It is kept private and used to test AI models. You can edit it afterwards. <a href="/privacy" target="_blank" rel="noreferrer" className="text-brand-700 underline underline-offset-2 hover:no-underline">What we keep and why</a>.
+      </p>
       {outstanding.length > 0 && (
         <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
           <p className="mb-1 font-medium">
@@ -611,8 +614,8 @@ export function GuidedFlow({ form, set, screenId, goTo, toggleArchetype, onSubmi
             <h2 className="font-serif text-xl font-semibold leading-snug text-neutral-900 sm:text-2xl">Add more detail</h2>
             <p className="mt-2 max-w-prose text-sm leading-relaxed text-neutral-500">
               {step.phase === 1
-                ? "Optional. Context that helps a second reviewer understand what the case is testing."
-                : "Optional, but these make the case much stronger. Situational items, complications and escalation are where AI answers most often fall short."}
+                ? "Optional. Context that tells a later reader what the case is testing."
+                : "Optional, but these make the case stronger."}
             </p>
             <div className="mt-6">
               <OptionalMenu

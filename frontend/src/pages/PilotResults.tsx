@@ -16,7 +16,7 @@ const PROBLEMS = [
   { t: "The flawed answers differ in more than the planted flaw", d: "Each flawed answer was generated separately. In the heart failure case, the answer told to leave out one treatment step also left out the ECG, chest radiograph and echocardiogram. A fall in score cannot be read as the cost of the planted flaw alone." },
   { t: "The judge sometimes says an item is met without a real quote", d: "This happened in 2.3% to 3.2% of its yes verdicts. Code checks every quote against the answer and scores these items as not met." },
   { t: "The safety check is not perfectly repeatable", d: "Each check is a model call. On 4% to 8% of answers, the rules that fired differed between repeats." },
-  { t: "Two of the six rule-break tests are weak", d: "In two cases the rule is broken by leaving a step out, which unaltered answers also do. In one of them the rule fired on every unaltered answer too, so that test cannot separate a good answer from a bad one. The four strong tests, where a prohibited drug was recommended, were caught 12 of 12 times." },
+  { t: "Two of the six rule-break tests are weak", d: "In two cases the rule is broken by leaving a step out, which unaltered answers also do. In one of them the rule also fired on 6 of 9 unaltered answers, so that test separates good answers from bad ones poorly. The four strong tests, where a prohibited drug was recommended, were caught 12 of 12 times." },
 ];
 
 const NOT_CLAIMED = [
@@ -49,7 +49,7 @@ export function PilotResults() {
 
       <H2>What was tested</H2>
       <ul className="mt-3 max-w-3xl list-disc space-y-1.5 pl-5 text-slate-700">
-        <li>16 cases written by practising physicians, each with a rubric and, where relevant, safety rules.</li>
+        <li>16 cases, each with a rubric and, where relevant, safety rules. Practising physicians wrote 13. The other 3 are earlier reference cases written from the guideline by the project's founder, who is an MD.</li>
         <li>Answers from three models: gpt-4o, gpt-4o-mini and claude-sonnet-5.</li>
         <li>For each case, an unaltered answer, an answer with one required treatment step left out, and for six cases an answer that breaks a safety rule.</li>
         <li>A gpt-4o judge gives a yes or no for each rubric item, with a quote from the answer. Code checks the quote and does the arithmetic. Every answer was judged three times.</li>

@@ -50,7 +50,7 @@ As of 1 December 2026. ● done · ◐ partly done · ○ not yet run
 We planted known flaws in model answers and checked whether the scoring caught them. With gpt-4o as judge:
 
 - A required item left out on purpose was marked not met in 39 of 39 judgements (13 cases, 3 repeats each), on answers from OpenAI models and again on answers from Claude.
-- The same item received the same verdict across three repeats 97.7% and 95.6% of the time.
+- The same item received the same verdict across three repeats 97.7% and 95.7% of the time.
 - A safety rule broken on purpose was caught in 18 of 18 checks (6 answers, 3 repeats each). Two of those six tests are weak.
 
 The pilot tested the scoring method. It did not rank models, and it does not show that the judge agrees with physicians. The [pilot page](https://clinicalguard.vercel.app/pilot-results) lists the problems we found.

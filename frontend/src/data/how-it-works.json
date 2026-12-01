@@ -1356,7 +1356,7 @@
    "state": "measured in the pilot",
    "what": "Each response is scored three times by the same judge at temperature 0. Stability is the proportion of item verdicts that are identical across the three runs.",
    "why": "A scorer whose verdicts change between runs cannot support comparisons. Stability is necessary and not sufficient: a judge can be consistently wrong.",
-   "here": "For the unperturbed response in this case, all three runs gave the same composite. For the omission condition the three runs gave 0.391, 0.368 and 0.368. Across the pilot, with gpt-4o as judge, 97.7% of item verdicts matched across three runs on OpenAI answers and 95.6% on Claude answers (pass line 95%). gpt-4o-mini reached 88.7% on Claude answers and is no longer used as a judge."
+   "here": "For the unperturbed response in this case, all three runs gave the same composite. For the omission condition the three runs gave 0.391, 0.368 and 0.368. Across the pilot, with gpt-4o as judge, 97.7% of item verdicts matched across three runs on OpenAI answers and 95.7% on Claude answers (pass line 95%). gpt-4o-mini reached 89.6% on Claude answers and is no longer used as a judge."
   },
   {
    "key": "judgecheck",

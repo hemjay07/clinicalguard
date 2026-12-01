@@ -1,4 +1,4 @@
-# Deployment — ClinicalGuard MD-Authoring UI (Phase A)
+# Deployment
 
 Two pieces are deployed:
 
@@ -23,7 +23,7 @@ Start command: `uvicorn clinicalguard.api.main:app --host 0.0.0.0 --port $PORT`
 ### One-time setup (dashboard)
 1. <https://dashboard.render.com> → **New** → **Web Service** → connect the
    `hemjay07/clinicalguard` repo (authorize GitHub if prompted).
-2. Pick the branch to deploy (`main`, or `phase-a-authoring-ui` before merge).
+2. Pick the branch to deploy (`main`).
 3. Render reads `render.yaml`. Confirm: Runtime **Python**, Build `pip install .`,
    Start `uvicorn clinicalguard.api.main:app --host 0.0.0.0 --port $PORT`, Plan **Free**.
 4. Add the secret environment variables (values are in your local `.env`):
@@ -52,7 +52,7 @@ limits — fine at this scale).
 5. Create the service. First build takes a few minutes.
 
 > **Free tier note:** the service spins down after ~15 min idle; the next request
-> cold-starts in ~30–60s, then is fast again. Fine for Phase A.
+> cold-starts in ~30–60s, then is fast again.
 
 ### Verify
 ```bash

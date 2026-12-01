@@ -1,12 +1,22 @@
 # Contributing to ClinicalGuard
 
-ClinicalGuard is an open-source clinical AI evaluation framework. Contributions
-are welcome, but clinical safety is a first-class concern. Read this document
-before opening a pull request.
+ClinicalGuard is an open-source framework for evaluating clinical AI in low- and middle-income countries. There are three ways to contribute. Most contributors are physicians, so that path comes first.
 
 ---
 
-## Types of Contributions
+## If you are a physician
+
+**Write a case.** Sign in at [clinicalguard.vercel.app](https://clinicalguard.vercel.app), choose a condition you manage, and write a clinical scenario and the marking scheme (rubric) for a correct answer. The Nigerian Standard Treatment Guidelines sit beside you as you write. Two finished examples are at [clinicalguard.vercel.app/example-cases](https://clinicalguard.vercel.app/example-cases). Everyone whose case is accepted into the study is named in the acknowledgements of the research paper.
+
+**Help with a validation study.** Two studies need physicians and have not started: reviewing a colleague's rubric, and rating a sample of the judge's verdicts. Write to mujeebopabode07@gmail.com.
+
+**Propose a safety rule.** See [CLINICAL_SAFETY_POLICY.md](CLINICAL_SAFETY_POLICY.md).
+
+What we keep and how cases are used is on the [privacy page](https://clinicalguard.vercel.app/privacy). Cases are not written as files in this repository.
+
+---
+
+## If you write code
 
 ### 1. Adding a New Guideline Dataset (Adapter Authors)
 
@@ -69,13 +79,13 @@ Safety rules are the most clinically sensitive part of ClinicalGuard. Read
 `CLINICAL_SAFETY_POLICY.md` before contributing any rules.
 
 **Who can contribute safety rules:**
-Only licensed clinicians familiar with the source guidelines. Rules without
-clinical verification will not be merged.
+Clinicians familiar with the source guideline. A rule is not applied until an MD
+has reviewed it.
 
 **The process:**
 
 1. Identify the source guideline and specific section the rule comes from
-2. Write the rule in plain language using `docs/templates/safety_rule_template.md`
+2. Write the rule in plain language using `docs/adr/templates/safety_rule_template.md`
 3. Open a pull request tagged `safety-rule` and `needs-clinical-review`
 4. A maintainer formats the rule into the seed script
 5. You confirm the formatted version matches your clinical intent
@@ -95,15 +105,12 @@ They are NOT appropriate for:
 - Protocol adherence (did the AI follow the correct sequence?)
 - Clinical judgment calls
 
-The second category belongs in the LLM-as-judge eval scorer, not the
-safety engine. See ADR-016 and ADR-017 for the reasoning.
+The second category belongs in the physician's rubric, which the judge scores
+item by item. See ADR-016 and ADR-017 for the reasoning.
 
 **Rule format:**
 Condition: [condition name as it appears in the database]
-Rule type: contraindication / drug_interaction / red_flag / dosing
-Severity: CRITICAL / WARNING / INFO
-Description: [plain language description of what the rule checks]
-Action: [what should happen when this rule fires]
+Description: [plain language description of what an answer must not do]
 Source: [guideline name, version, and specific section or field]
 Contributor: [your name and credentials]
 
@@ -129,39 +136,14 @@ why, and what alternatives you considered. See existing ADRs for the format.
 
 **Adding a new dependency:**
 Add it to `pyproject.toml` with a minimum version pin. Explain why in the PR
-description. We have a zero-budget deployment constraint — avoid dependencies
+description. The project runs on free hosting tiers, so avoid dependencies
 that require paid infrastructure.
 
 ---
 
-## Development Setup
+## Development setup
 
-```bash
-git clone https://github.com/hemjay07/clinicalguard.git
-cd clinicalguard
-python3.11 -m venv .venv
-source .venv/bin/activate
-pip install -e ".[dev]"
-```
-
-Copy `.env.example` to `.env` and fill in credentials:
-DATABASE_URL=your_supabase_connection_string
-OPENAI_API_KEY=your_openai_key
-
-Run migrations and seed data:
-
-```bash
-alembic upgrade head
-python -m clinicalguard.ingestion.run_ingestion
-python -m clinicalguard.ingestion.run_embeddings
-python -m clinicalguard.safety.seed_rules
-```
-
-Run tests:
-
-```bash
-pytest tests/ -v
-```
+See "Running it" in the [README](README.md). The frontend builds and its tests run with no credentials. The backend needs a database and API keys, and most backend tests need a live database.
 
 ---
 
@@ -179,41 +161,4 @@ pytest tests/ -v
 
 ## Questions
 
-Open an issue tagged `question`. For clinical safety concerns specifically,
-tag the issue `clinical-safety`.
-
----
-
-## Clinical Contributors
-
-ClinicalGuard's evaluation infrastructure requires clinical review that a single
-builder cannot produce at scale. We explicitly invite physician contribution.
-
-**Case review.** Review existing NSTG-derived eval cases for clinical validity.
-Flag over-specification, under-specification, or clinically unrealistic requirements.
-The three current cases cover severe malaria, newly diagnosed T2DM, and newly
-diagnosed hypertension. Open an issue with the `case-review` label.
-
-**New case submission.** Contribute new eval cases grounded in specific NSTG
-sections not yet covered. Use the expected_response schema documented in
-`docs/methodology.md`. Cases live under
-`clinicalguard/retrieval/eval_cases/nstg_derived/`. Open a PR with the new JSON
-file and tag it `new-eval-case` and `needs-clinical-review`.
-
-**Deployment-context validation.** If you work at a Nigerian hospital or clinic
-and can validate cases against your institution's formulary and protocols,
-contribute `contextual_overrides` to existing cases. This is the Layer 2
-deployment-context work that requires on-the-ground knowledge no external reviewer
-can provide.
-
-**Institutional partnership.** ClinicalGuard is open for institutional partnerships
-with the Nigerian Medical Association, teaching hospitals, or clinical AI deployment
-projects. Contact the maintainer to discuss structured case development and
-multi-physician calibration.
-
-The literature on clinical AI evaluation is explicit about the infrastructure
-required: NOHARM used 29 physicians and 12,747 annotations; Penda hired 30
-physicians from 162 applicants with formal calibration gates. This is the standard
-we're building toward, in public, with proper attribution to every contributor.
-
-For clinical safety concerns, open an issue tagged `clinical-safety`.
+Open an issue, or write to mujeebopabode07@gmail.com.

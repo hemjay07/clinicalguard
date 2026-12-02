@@ -35,7 +35,7 @@ As of 1 December 2026. ● done · ◐ partly done · ○ not yet run
 
 | | |
 |---|---|
-| ● | Case authoring tool, in use: 13 physician-written cases from 9 physicians |
+| ● | Case authoring tool, in use: 13 cases from 9 authors, 7 of them contributing physicians |
 | ● | 251 conditions from the Nigerian Standard Treatment Guidelines (2022) ingested as structured data |
 | ● | 18 MD-reviewed contraindication rules across 6 conditions |
 | ● | Method pilot on 16 cases: can the score tell an unaltered answer from one with a planted flaw? |

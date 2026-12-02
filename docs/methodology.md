@@ -78,7 +78,7 @@ The judge and the safety check both use gpt-4o. gpt-4o also wrote one of the thr
 
 ## 8. Limits
 
-- The corpus is small: 13 physician-written cases from 9 physicians, as of 1 December 2026.
+- The corpus is small: 13 cases from 9 authors, 7 of them contributing physicians, as of 1 December 2026.
 - Only what the rubric lists is scored. A correct point that the rubric does not list earns nothing.
 - Each case is a single question and a single answer, in English.
 - One guideline, from one country, has been used so far.

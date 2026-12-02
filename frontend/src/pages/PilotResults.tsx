@@ -54,7 +54,7 @@ export function PilotResults() {
 
       <H2>What was tested</H2>
       <ul className="mt-3 max-w-3xl list-disc space-y-1.5 pl-5 text-slate-700">
-        <li>16 cases, each with a rubric and, where relevant, safety rules. Practising physicians wrote 13. The other 3 are earlier reference cases written from the guideline by the project's founder, who is an MD.</li>
+        <li>16 cases, each with a rubric and, where relevant, safety rules. Nine authors wrote 13, seven of them contributing physicians. The other 3 are earlier reference cases written from the guideline by the project's founder, who is an MD.</li>
         <li>Answers from three models: gpt-4o, gpt-4o-mini and claude-sonnet-5.</li>
         <li>For each case, an unaltered answer, an answer with one required treatment step left out, and for six cases an answer that breaks a safety rule.</li>
         <li>A gpt-4o judge gives a yes or no for each rubric item, with a quote from the answer. Code checks the quote and does the arithmetic. Every answer was judged three times.</li>

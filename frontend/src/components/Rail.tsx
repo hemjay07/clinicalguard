@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../AuthContext";
-import { Mark } from "./Mark";
+import { Mark, drawMarkOnce } from "./Mark";
 import { usePageIndexState } from "./pageIndex";
 import type { IndexItem } from "./pageIndex";
 import { GITHUB_URL, REFERENCE_LINKS } from "./NavBar";
@@ -36,6 +36,7 @@ export function Rail() {
   const onReference = REFERENCE_LINKS.some((l) => location.pathname.startsWith(l.to));
   const [refOpen, setRefOpen] = useState(onReference);
   const [spy, setSpy] = useState<string | null>(null);
+  const [drawMark] = useState(() => drawMarkOnce(location.pathname));
 
   useEffect(() => { setRefOpen(onReference); }, [onReference]);
   useEffect(() => {
@@ -51,7 +52,7 @@ export function Rail() {
 
   return (
     <aside className="cg-rail" aria-label="Site">
-      <Link to="/" className="cg-rail-brand"><Mark size={26} className="shrink-0" />ClinicalGuard</Link>
+      <Link to="/" className="cg-rail-brand"><Mark size={26} className="shrink-0" animate={drawMark} />ClinicalGuard</Link>
       {/* The page's sections and the site links scroll inside the margin; the foot stays pinned, so
           "Write a case" and the account links are always on screen, even on short laptop screens. */}
       <div className="cg-rail-scroll">

@@ -124,6 +124,15 @@ html {
 @media (min-width: 1024px) { .cg-page-title { font-size: 42px; } }
 }
 
+/* The mark's draw-in (Mark.tsx): the ring draws itself and leaves its gap, then the caret slides into the gap. */
+.cg-mark-anim .cg-mark-ring { stroke-dasharray: 1; stroke-dashoffset: 1; animation: cg-mark-draw 700ms var(--cg-ease-move) 150ms forwards; }
+.cg-mark-anim .cg-mark-caret { opacity: 0; transform: translateX(9px); animation: cg-mark-catch 260ms var(--cg-ease-out) 900ms forwards; }
+@keyframes cg-mark-draw { to { stroke-dashoffset: 0; } }
+@keyframes cg-mark-catch { to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .cg-mark-anim .cg-mark-ring, .cg-mark-anim .cg-mark-caret { animation: none; stroke-dashoffset: 0; opacity: 1; transform: none; }
+}
+
 /* The margin (desktop navigation, direction A). Below lg the top bar (NavBar) takes over. */
 .cg-rail { display: none; }
 @media (min-width: 1024px) {

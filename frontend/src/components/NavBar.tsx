@@ -3,7 +3,7 @@ import { NavLink, Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../AuthContext";
 import { getAuthorView, setAuthorView, subscribeAuthorView } from "../authorView";
 import type { ViewMode } from "../authorView";
-import { Mark } from "./Mark";
+import { Mark, drawMarkOnce } from "./Mark";
 
 export const GITHUB_URL = "https://github.com/hemjay07/clinicalguard";
 
@@ -43,6 +43,7 @@ export function NavBar({ everywhere = false }: { everywhere?: boolean }) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<ViewMode>(getAuthorView);
+  const [drawMark] = useState(() => drawMarkOnce(location.pathname));
 
   // Any navigation closes the sheet.
   useEffect(() => { setOpen(false); }, [location.pathname]);
@@ -55,7 +56,7 @@ export function NavBar({ everywhere = false }: { everywhere?: boolean }) {
     <header className={`sticky top-0 z-40 border-b border-neutral-300 bg-neutral-100/95 backdrop-blur${everywhere ? "" : " lg:hidden"}`}>
       <nav className="flex w-full items-center gap-3 px-4 py-2.5 sm:px-6">
         <Link to="/" className="mr-auto inline-flex items-end gap-2 font-serif text-lg font-semibold text-brand-700">
-          <Mark size={22} className="mb-[2px] shrink-0" />
+          <Mark size={22} className="mb-[2px] shrink-0" animate={drawMark} />
           ClinicalGuard
         </Link>
         {!authoring && (

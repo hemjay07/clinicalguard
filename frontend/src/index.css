@@ -235,7 +235,9 @@ html {
 .ex-rub-cols { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; overflow-y:auto; max-height:calc(100dvh - var(--nav-h,64px) - 440px); }
 .ex-rubric h4 { font-weight:600; font-size:14px; margin-bottom:8px; } .ex-rubric h4 span { font-weight:400; color:var(--soft); font-size:12px; }
 .ex-rubric ul { display:grid; gap:6px; font-size:13px; line-height:1.35; }
-.ex-tier { display:inline-block; width:30px; font-family:"IBM Plex Mono",monospace; font-size:9.5px; text-transform:uppercase; color:#8A8377; }
+.ex-tier { display:inline-block; width:46px; font-family:"IBM Plex Mono",monospace; font-size:9.5px; letter-spacing:.04em; text-transform:uppercase; color:#8A8377; }
+.ex-tier.t-situational { color:#7C6228; }
+.ph-tiers th { text-align:right; padding:0 0 4px 10px; font-weight:400; } .ph-tiers th .ex-tier { width:auto; } .ph-tiers td:not(:first-child) { text-align:right; padding-left:10px; width:52px; }
 .ex-tier.t-required { color:#1F6B4A; } .ex-tier.t-expected { color:#2F4FA8; }
 .ex-seal { align-self:flex-end; margin-top:12px; background:var(--ink); color:#fff; font-size:12px; font-weight:600; padding:6px 12px; border-radius:999px; }
 .ex-rules ul { display:grid; gap:10px; font-size:14px; line-height:1.4; } .ex-rules li { border-left:4px solid #A2321F; padding-left:10px; } .ex-rules b { color:#A2321F; }

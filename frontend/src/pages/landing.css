@@ -108,23 +108,6 @@
 .cg-links { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 32px 0 0; font-size: 15px; }
 @media (min-width: 768px) { .cg-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; } }
 
-/* every line is checked */
-.cg-field { position: relative; height: 260vh; margin-top: 56px; }
-.cg-field-stage { position: sticky; top: 0; height: 100vh; height: 100svh; display: flex; flex-direction: column; padding: 72px 0 20px; }
-.cg-field.is-still { height: auto; }
-.cg-field.is-still .cg-field-stage { position: relative; height: 92vh; }
-.cg-field-head .cg-h2 { margin-bottom: 8px; }
-.cg-field-lede { color: var(--cg-ink-2); margin: 0; font-size: 16px; max-width: 46ch; }
-.cg-field-frame { position: relative; flex: 1; min-height: 0; margin-top: 12px; }
-.cg-field-frame canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.cg-field-frame canvas.hidden { display: none; }
-.cg-field-cap { position: relative; min-height: 3em; margin: 10px 0 0; font-size: 15px; line-height: 1.45; color: var(--cg-ink-2); }
-.cg-field-cap span { position: absolute; left: var(--wrap-pad); right: var(--wrap-pad); opacity: 0; transition: opacity 320ms var(--cg-ease-out); }
-.cg-field-cap span.is-on { opacity: 1; }
-.cg-field-cap b { font-weight: 600; color: var(--cg-ink); }
-@media (min-width: 1024px) { .cg-field-stage { padding-top: 56px; } .cg-field-lede { font-size: 17px; } }
-@media (prefers-reduced-motion: reduce) { .cg-field-cap span { transition: none; } }
-
 /* what the pilot showed */
 .cg-pilot-head { display: grid; gap: 4px 56px; }
 .cg-pilot-head p { color: var(--cg-ink-2); font-size: 16px; line-height: 1.6; margin: 0 0 10px; max-width: 56ch; }

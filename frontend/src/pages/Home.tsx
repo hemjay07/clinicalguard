@@ -9,11 +9,9 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ChecklistRow } from "../components/ChecklistRow";
 import { MarkingDevice } from "../components/MarkingDevice";
-import { PilotField } from "../components/field/PilotField";
 import { usePageIndex } from "../components/pageIndex";
 import { CASE_708 } from "../data/case708";
 import { ITEMS } from "../data/case708Marking";
-import { FIELD_TOTAL } from "../data/pilotField";
 import "./landing.css";
 
 // Honest current estimate for one case, end to end. Update when the flow is
@@ -41,7 +39,7 @@ function Cta() {
 
 // The page's own parts, listed in the margin on desktop.
 const INDEX = [
-  { id: "case", label: "The case" }, { id: "how", label: "How a case works" }, { id: "field", label: "Every line" },
+  { id: "case", label: "The case" }, { id: "how", label: "How a case works" },
   { id: "pilot", label: "The pilot" }, { id: "who", label: "Who's behind it" },
 ];
 const ORDER = [...ITEMS.filter((i) => i.met), ...ITEMS.filter((i) => !i.met)];
@@ -239,7 +237,6 @@ export function Home() {
       <Hero />
       <CaseSection />
       <HowSection />
-      <PilotField total={FIELD_TOTAL.toLocaleString("en-GB")} />
       <PilotSection />
       <WhoSection />
       <section id="write" className="cg-sec cg-wrap cg-close" aria-labelledby="write-h">

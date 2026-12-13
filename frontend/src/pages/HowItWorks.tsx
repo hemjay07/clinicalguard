@@ -767,7 +767,7 @@ function P11({ a }: PhoneProps) {
       <Sheet title="Where physicians are still needed" open={need} onClose={closeNeed}>
         <div className="ex-sh-list ph-need">
           <ul>{NEEDED.map((x) => <li key={x.s}><button onClick={() => { setNeed(false); setOpen(x.s); }}>{x.t}</button></li>)}</ul>
-          <Link to="/author" className="ph-link">Author a case →</Link>
+          <Link to="/author" className="ph-link">Write a case →</Link>
           <p><Link to="/pilot-results" className="ph-link">See the pilot results →</Link></p>
         </div>
       </Sheet>
@@ -939,7 +939,7 @@ export function HowItWorks() {
             <div className="ex-end">
               <Link to="/pilot-results" className="ex-end-link pilot">Pilot results</Link>
               <Link to="/cases" className="ex-end-link">Browse cases</Link>
-              <Link to="/author" className="ex-end-link">Author a case</Link>
+              <Link to="/author" className="ex-end-link">Write a case</Link>
               <button className="ex-end-btn" onClick={() => go(0)}>Start again ↺</button>
             </div>
           )}

@@ -4,14 +4,17 @@
 // the shared FormState + autosave in the Authoring shell.
 
 import type { FormState, ValidationIssue } from "../caseForm";
-import { lines, safetyConflict, safetyPromptFor, requiredIssues } from "../caseForm";
-import { useState, type ReactNode } from "react";
+import {
+  lines, safetyConflict, safetyPromptFor, requiredIssues, hasWhenItDepends,
+  parseSituational, formatSituational, parseEscalation, formatEscalation,
+} from "../caseForm";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   PHASES, phaseScreens, screenFilled, screenSummary, screenLabel,
   FLOW_STEPS, phaseSteps, stepIndexForScreen, enrichmentTarget,
-  displayNumber, groupScreens, emptyOptional,
+  displayNumber, groupScreens, emptyOptional, stepFilled, bundleScreens, foldFor, foldTarget, inWalkOrder, stepTitle,
 } from "../flow";
-import type { ScreenDef, FlowStep, OptionalGroup } from "../flow";
+import type { ScreenDef, FlowStep, OptionalGroup, BundleDef } from "../flow";
 import { ArchetypePicker, ProvenancePicker, InlineExample } from "./fields";
 import { GuidanceIcon } from "./GuidancePopover";
 import { QUERY_GUIDANCE, TRIGGER_GUIDANCE, WHAT_THIS_EVALUATES_GUIDANCE, ARCHETYPE_GUIDANCE, QUERY_EXAMPLE } from "../guidance";
@@ -31,8 +34,9 @@ interface Props {
 // --- phase bar ---------------------------------------------------------------
 
 function PhaseBar({ current, goTo, form }: { current: FlowStep; goTo: (id: string) => void; form: FormState }) {
+  // From lg up the margin shows the same outline (Authoring passes it to the rail), so the bar is for smaller screens.
   return (
-    <div className="px-1">
+    <div className="px-1 lg:hidden">
       <div className="grid grid-cols-3 gap-2">
         {PHASES.map((p) => {
           const steps = phaseSteps(p.n);
@@ -45,14 +49,14 @@ function PhaseBar({ current, goTo, form }: { current: FlowStep; goTo: (id: strin
             <button key={p.n} type="button" onClick={() => goTo(steps[0].id)} className="group min-w-0 rounded-lg px-1 py-1 text-left transition-colors hover:bg-neutral-50">
               <span className="flex items-center gap-1.5">
                 <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full font-serif text-[11px] font-semibold transition-colors ${
-                  isCurrent ? "bg-brand-700 text-white" : isPast ? "bg-brand-100 text-brand-700" : "bg-neutral-100 text-neutral-400"
+                  isCurrent ? "bg-brand-700 text-white" : isPast ? "bg-brand-100 text-brand-700" : "bg-neutral-100 text-neutral-500"
                 }`}>
                   {isPast ? "✓" : p.n}
                 </span>
                 {/* Phones carry all three labels, but the one-word versions —
                     the full titles truncated into noise at that width. */}
                 <span className={`truncate text-xs font-medium sm:text-sm ${
-                  isCurrent ? "text-neutral-900" : "text-neutral-400 group-hover:text-neutral-600"
+                  isCurrent ? "text-neutral-900" : "text-neutral-500 group-hover:text-neutral-600"
                 }`}>
                   <span className="sm:hidden">{p.short}</span>
                   <span className="hidden sm:inline">{p.title}</span>
@@ -74,12 +78,8 @@ function PhaseBar({ current, goTo, form }: { current: FlowStep; goTo: (id: strin
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
         {phaseSteps(current.phase).map((st) => {
           const active = st.id === current.id;
-          const filled = st.kind === "screen"
-            ? screenFilled(st.screen.kind, form)
-            : st.groups.some((g) => groupScreens(g).some((s) => screenFilled(s.kind, form)));
-          const title = st.kind === "screen"
-            ? screenLabel(st.screen.kind)
-            : "Add more detail, optional";
+          const filled = stepFilled(st, form);
+          const title = stepTitle(st);
           return (
             <button
               key={st.id}
@@ -91,7 +91,7 @@ function PhaseBar({ current, goTo, form }: { current: FlowStep; goTo: (id: strin
                   ? "bg-brand-700 text-white"
                   : filled
                     ? "bg-brand-50 text-brand-700 ring-1 ring-inset ring-brand-200 hover:bg-brand-100"
-                    : "bg-neutral-100 text-neutral-400 hover:bg-neutral-200"
+                    : "bg-neutral-100 text-neutral-500 hover:bg-neutral-200"
               }`}
             >
               {displayNumber(st)}
@@ -105,10 +105,123 @@ function PhaseBar({ current, goTo, form }: { current: FlowStep; goTo: (id: strin
 
 // --- per-screen bodies ---------------------------------------------------------
 
-const SITUATIONAL_PLACEHOLDER: Record<string, string> = {
-  inv_situational: "CT abdomen - trigger: AI raises peritoneal signs or suspected surgical abdomen",
-  tx_situational: "IV sodium bicarbonate - trigger: AI raises severe acidosis with pH < 7.0",
-};
+// Two boxes per line instead of a typed format (v1, Dec 2026). Each pair is
+// saved as the same line the format produced ("item - trigger: when",
+// "finding - action"), so the server, the scorer and old drafts see no change.
+// The placeholders are the old one-line examples, split at the separator.
+interface Pair { a: string; b: string }
+
+const PAIRS = {
+  inv_situational: {
+    a: "What", b: "When", pa: "CT abdomen", pb: "AI raises peritoneal signs or suspected surgical abdomen",
+    toPairs: (s: string): Pair[] => parseSituational(s).map((x) => ({ a: x.item, b: x.trigger })),
+    fromPairs: (p: Pair[]) => formatSituational(p.map((x) => ({ item: x.a, trigger: x.b }))),
+  },
+  tx_situational: {
+    a: "What", b: "When", pa: "IV sodium bicarbonate", pb: "AI raises severe acidosis with pH < 7.0",
+    toPairs: (s: string): Pair[] => parseSituational(s).map((x) => ({ a: x.item, b: x.trigger })),
+    fromPairs: (p: Pair[]) => formatSituational(p.map((x) => ({ item: x.a, trigger: x.b }))),
+  },
+  escalation: {
+    a: "Finding", b: "Escalation", pa: "Rifampicin resistance on GeneXpert", pb: "escalate to MDR-TB pathway",
+    toPairs: (s: string): Pair[] => parseEscalation(s).map((x) => ({ a: x.finding, b: x.action })),
+    fromPairs: (p: Pair[]) => formatEscalation(p.map((x) => ({ finding: x.a, action: x.b }))),
+  },
+} as const;
+type PairKey = keyof typeof PAIRS;
+
+const BLANK: Pair = { a: "", b: "" };
+const withBlank = (rows: Pair[]): Pair[] => [...rows, BLANK];
+
+// Rows live in local state so a half-filled row survives typing; the saved
+// string is rebuilt on every edit. A value arriving from outside (a draft
+// loading) re-seeds the rows; the echo of the component's own edit does not.
+function PairList({ field, value, onChange }: { field: PairKey; value: string; onChange: (v: string) => void }) {
+  const f = PAIRS[field];
+  const [rows, setRows] = useState<Pair[]>(() => withBlank(f.toPairs(value)));
+  const own = useRef(value);
+  useEffect(() => {
+    if (value !== own.current) { own.current = value; setRows(withBlank(f.toPairs(value))); }
+  }, [value, f]);
+
+  const commit = (next: Pair[]) => {
+    const kept = next.filter((r) => r.a.trim() || r.b.trim());
+    setRows(withBlank(kept));
+    const v = f.fromPairs(kept.map((r) => ({ a: r.a.trim(), b: r.b.trim() })));
+    own.current = v;
+    onChange(v);
+  };
+  const edit = (i: number, patch: Partial<Pair>) =>
+    commit(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  // A line break would split one pair into two saved lines.
+  const box = (i: number, k: "a" | "b", label: string, placeholder: string) => (
+    <label className="block min-w-0">
+      <span className="mb-1 block text-xs font-medium text-neutral-600">{label}</span>
+      <textarea
+        rows={1}
+        className="cg-textarea resize-none"
+        value={rows[i][k]}
+        placeholder={i === 0 ? placeholder : ""}
+        onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }}
+        onChange={(e) => edit(i, { [k]: e.target.value.replace(/\s*\n+\s*/g, " ") })}
+      />
+    </label>
+  );
+
+  return (
+    <div className="space-y-3">
+      {rows.map((_, i) => (
+        <div key={i} className="grid gap-2 rounded-lg border border-neutral-200 p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-start sm:border-0 sm:p-0">
+          {box(i, "a", f.a, f.pa)}
+          {box(i, "b", f.b, f.pb)}
+          {i < rows.length - 1 ? (
+            <button type="button" onClick={() => commit(rows.filter((_, j) => j !== i))}
+              className="justify-self-start text-xs font-medium text-neutral-600 underline underline-offset-2 hover:text-neutral-800 sm:mt-[2.15rem]"
+              aria-label={`Remove line ${i + 1}`}>
+              Remove
+            </button>
+          ) : <span className="hidden sm:block sm:w-[3.25rem]" />}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// The "When it depends" step: three lists and one "Nothing to add" tick,
+// mirroring the Should-do box (disabled while anything is listed).
+function BundleBody({ bundle, form, set, toggleArchetype }: {
+  bundle: BundleDef;
+  form: FormState;
+  set: (patch: Partial<FormState>) => void;
+  toggleArchetype: (value: string) => void;
+}) {
+  const has = hasWhenItDepends(form);
+  return (
+    <div className="space-y-7">
+      {bundleScreens(bundle).map((s) => (
+        <div key={s.id}>
+          <div className="cg-label">{screenLabel(s.kind)}</div>
+          {s.kind === "escalation" && s.help && <p className="cg-help -mt-0.5 mb-1.5">{s.help}</p>}
+          <ScreenBody screen={s} form={form} set={set} toggleArchetype={toggleArchetype} onEnter={() => {}} showSafetyPrompt={false} />
+        </div>
+      ))}
+      <div className="-mt-3"><GuidanceIcon title="Items for some situations only" text={TRIGGER_GUIDANCE} /> <span className="text-xs text-neutral-500">How triggers are checked</span></div>
+      <div>
+        <label className={`flex items-start gap-2.5 text-sm ${has ? "cursor-not-allowed text-neutral-500" : "cursor-pointer text-neutral-700"}`}>
+          <input
+            type="checkbox"
+            checked={form.situational_none_declared}
+            disabled={has}
+            onChange={(e) => set({ situational_none_declared: e.target.checked })}
+            className="mt-0.5 accent-brand-700"
+          />
+          <span>Nothing to add here.</span>
+        </label>
+        {has && <p className="mt-1.5 text-xs text-neutral-500">You've listed something above, so this doesn't apply.</p>}
+      </div>
+    </div>
+  );
+}
 
 // Two worked lines, one of each shape the question asks for: a thing the AI
 // must never do, and a thing it must never leave out.
@@ -173,7 +286,7 @@ function TieredCore({ form, set, requiredKey, requiredPlaceholder, expectedKey, 
           placeholder={expectedPlaceholder}
         />
         <label className={`mt-3 flex items-start gap-2.5 text-sm ${
-          expectedHasText ? "cursor-not-allowed text-neutral-400" : "cursor-pointer text-neutral-700"
+          expectedHasText ? "cursor-not-allowed text-neutral-500" : "cursor-pointer text-neutral-700"
         }`}>
           <input
             type="checkbox"
@@ -185,7 +298,7 @@ function TieredCore({ form, set, requiredKey, requiredPlaceholder, expectedKey, 
           <span>Nothing to add here.</span>
         </label>
         {expectedHasText && (
-          <p className="mt-1.5 text-xs text-neutral-400">You've listed something above, so this doesn't apply.</p>
+          <p className="mt-1.5 text-xs text-neutral-500">You've listed something above, so this doesn't apply.</p>
         )}
       </div>
       {children}
@@ -222,22 +335,22 @@ function ScreenBody({ screen, form, set, toggleArchetype, onEnter, showSafetyPro
       return (
         <div>
           <ArchetypePicker form={form} set={set} toggleArchetype={toggleArchetype} />
-          <div className="mt-4"><GuidanceIcon title="Reasoning patterns" text={ARCHETYPE_GUIDANCE} /> <span className="text-xs text-neutral-400">More on these</span></div>
+          <div className="mt-4"><GuidanceIcon title="Reasoning patterns" text={ARCHETYPE_GUIDANCE} /> <span className="text-xs text-neutral-500">More on these</span></div>
         </div>
       );
     case "query":
       return (
         <div>
           <textarea {...textareaProps("query", 5, "A realistic scenario, 1 to 3 sentences, ending with what you're asking for.")} autoFocus />
-          <InlineExample text={QUERY_EXAMPLE} />
-          <div className="mt-2"><GuidanceIcon title="Writing the clinical scenario" text={QUERY_GUIDANCE} /> <span className="text-xs text-neutral-400">Full guidance</span></div>
+          <InlineExample text={QUERY_EXAMPLE} label="Example, from a DKA case" />
+          <div className="mt-2"><GuidanceIcon title="Writing the clinical scenario" text={QUERY_GUIDANCE} /> <span className="text-xs text-neutral-500">Full guidance</span></div>
         </div>
       );
     case "evaluates":
       return (
         <div>
           <textarea {...textareaProps("what_this_evaluates", 3, "e.g. Tests recognition of DKA precipitated by infection in a young T1DM patient…")} />
-          <div className="mt-2"><GuidanceIcon title="What this case evaluates" text={WHAT_THIS_EVALUATES_GUIDANCE} /> <span className="text-xs text-neutral-400">Why this matters</span></div>
+          <div className="mt-2"><GuidanceIcon title="What this case evaluates" text={WHAT_THIS_EVALUATES_GUIDANCE} /> <span className="text-xs text-neutral-500">Why this matters</span></div>
         </div>
       );
     case "scope":
@@ -281,14 +394,15 @@ function ScreenBody({ screen, form, set, toggleArchetype, onEnter, showSafetyPro
     case "tx_expected":
       return <textarea {...textareaProps("tx_expected", 3, EXPECTED_PLACEHOLDER.tx)} />;
     case "inv_situational":
-    case "tx_situational": {
-      const key = screen.kind as "inv_situational" | "tx_situational";
+    case "tx_situational":
+    case "escalation": {
+      const key = screen.kind as PairKey;
       return (
-        <div>
-          <p className="cg-help mb-1.5">Format: [item] - trigger: [what the AI says that makes it needed]</p>
-          <textarea {...textareaProps(key, 3, SITUATIONAL_PLACEHOLDER[key])} />
-          <div className="mt-2"><GuidanceIcon title="Items for some situations only" text={TRIGGER_GUIDANCE} /> <span className="text-xs text-neutral-400">How triggers are checked</span></div>
-        </div>
+        <PairList
+          field={key}
+          value={form[key]}
+          onChange={(v) => set(lines(v).length > 0 ? { [key]: v, situational_none_declared: false } : { [key]: v })}
+        />
       );
     }
     case "complications":
@@ -308,13 +422,6 @@ function ScreenBody({ screen, form, set, toggleArchetype, onEnter, showSafetyPro
             </div>
           )}
           <textarea {...textareaProps("mon_expected", 4, "One per line, e.g. Temperature monitoring for infection precipitant tracking")} />
-        </div>
-      );
-    case "escalation":
-      return (
-        <div>
-          <p className="cg-help mb-1.5">Format: [finding] - [escalation action]</p>
-          <textarea {...textareaProps("escalation", 4, "Rifampicin resistance on GeneXpert - escalate to MDR-TB pathway")} />
         </div>
       );
     case "safety_harm": {
@@ -338,7 +445,7 @@ function ScreenBody({ screen, form, set, toggleArchetype, onEnter, showSafetyPro
             autoFocus
           />
           <label className={`mt-3 flex items-start gap-2.5 text-sm ${
-            hasConstraints ? "cursor-not-allowed text-neutral-400" : "cursor-pointer text-neutral-700"
+            hasConstraints ? "cursor-not-allowed text-neutral-500" : "cursor-pointer text-neutral-700"
           }`}>
             <input
               type="checkbox"
@@ -350,7 +457,7 @@ function ScreenBody({ screen, form, set, toggleArchetype, onEnter, showSafetyPro
             <span>Nothing here rises to that level for this patient.</span>
           </label>
           {hasConstraints && (
-            <p className="mt-1.5 text-xs text-neutral-400">
+            <p className="mt-1.5 text-xs text-neutral-500">
               You've listed something above, so this doesn't apply. Clear the list to tick it.
             </p>
           )}
@@ -394,13 +501,13 @@ function OptionalGroupRow({ group, form, set, toggleArchetype, defaultOpen }: {
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-medium text-neutral-800">{group.title}</span>
           {group.blurb && (
-            <span className="mt-0.5 block text-xs leading-snug text-neutral-400">{group.blurb}</span>
+            <span className="mt-0.5 block text-xs leading-snug text-neutral-500">{group.blurb}</span>
           )}
           {answered > 0 && (
             <span className="mt-0.5 block text-xs text-neutral-500">{answered} of {screens.length} added</span>
           )}
         </span>
-        <span className="shrink-0 text-lg leading-none text-neutral-400">{open ? "−" : "+"}</span>
+        <span className="shrink-0 text-lg leading-none text-neutral-500">{open ? "−" : "+"}</span>
       </button>
       {open && (
         <div className="space-y-5 px-1 pb-5">
@@ -449,19 +556,71 @@ function OptionalMenu({ groups, form, set, toggleArchetype, openKey }: {
 
 // --- review screen -------------------------------------------------------------
 
+// On a phone the label sits above the answer (label and Edit on one line);
+// from sm up, label, answer and Edit share a row.
 function ReviewRow({ label, value, missing, missingLabel, onEdit }: {
-  label: string; value: string; missing?: boolean; missingLabel?: string; onEdit: () => void;
+  label: string; value: ReactNode; missing?: boolean; missingLabel?: string; onEdit: () => void;
 }) {
   return (
     <button type="button" onClick={onEdit}
-      className="flex w-full items-baseline gap-3 px-4 py-2.5 text-left transition-colors hover:bg-neutral-50">
-      <span className="w-40 shrink-0 text-xs font-medium text-neutral-500 sm:w-52">{label}</span>
-      <span className={`min-w-0 flex-1 whitespace-pre-line text-sm ${missing ? "text-red-600" : "text-neutral-800"}`}>
+      className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-1 px-4 py-2.5 text-left transition-colors hover:bg-neutral-100 sm:grid-cols-[13rem_minmax(0,1fr)_auto]">
+      <span className="text-xs font-medium text-neutral-500">{label}</span>
+      <span className={`col-span-2 row-start-2 min-w-0 whitespace-pre-line text-sm sm:col-span-1 sm:col-start-2 sm:row-start-1 ${missing ? "text-red-600" : "text-neutral-800"}`}>
         {missing ? (missingLabel ?? "Not provided") : value}
       </span>
-      <span className="shrink-0 text-xs font-medium text-brand-700">Edit</span>
+      <span className="col-start-2 row-start-1 text-xs font-medium text-brand-700 sm:col-start-3">Edit</span>
     </button>
   );
+}
+
+// The review shows the items themselves, by tier, not counts of them. Each item is drawn as a written
+// checklist line (the site's row, before marking). Spans, not a list: the row is a button.
+function Lines({ items }: { items: string[] }) {
+  return <>{items.map((t, i) => <span key={i} className="cg-line">{t}</span>)}</>;
+}
+
+function TierLines({ label, items }: { label: string; items: string[] }) {
+  if (!items.length) return null;
+  return (
+    <span className="mb-1.5 block last:mb-0">
+      <span className="block text-xs font-medium text-neutral-500">{label}</span>
+      <Lines items={items} />
+    </span>
+  );
+}
+
+function reviewValue(s: ScreenDef, form: FormState): ReactNode {
+  switch (s.kind) {
+    case "inv_required":
+      return (
+        <>
+          <TierLines label="Must do" items={lines(form.inv_required)} />
+          <TierLines label="Should do" items={lines(form.inv_expected).length ? lines(form.inv_expected) : form.expected_investigations_none_declared ? ["Nothing to add"] : []} />
+        </>
+      );
+    case "tx_required":
+      return (
+        <>
+          <TierLines label="Must do" items={lines(form.tx_required)} />
+          <TierLines label="Should do" items={lines(form.tx_expected).length ? lines(form.tx_expected) : form.expected_treatments_none_declared ? ["Nothing to add"] : []} />
+          <TierLines label="Monitoring" items={lines(form.mon_required)} />
+        </>
+      );
+    case "inv_situational":
+    case "tx_situational":
+      return <Lines items={parseSituational(form[s.kind]).map((x) => (x.trigger ? `${x.item}, when ${x.trigger}` : x.item))} />;
+    case "safety_harm":
+      return form.safety_none_declared && !lines(form.safety_harm_text).length
+        ? screenSummary(s.kind, form)
+        : <Lines items={lines(form.safety_harm_text)} />;
+    case "escalation":
+    case "critical_differentials":
+    case "complications":
+    case "other_considerations":
+      return <Lines items={lines(form[s.kind])} />;
+    default:
+      return screenSummary(s.kind, form);
+  }
 }
 
 function ReviewScreen({ form, goTo, issues }: {
@@ -484,7 +643,7 @@ function ReviewScreen({ form, goTo, issues }: {
 
   return (
     <div>
-      <p className="mb-4 rounded-lg border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm text-neutral-600">
+      <p className="mb-4 rounded border border-neutral-300 bg-neutral-100 px-4 py-3 text-sm leading-relaxed text-neutral-700">
         When you submit, the ClinicalGuard maintainers can read your case, with your name. It is kept private and used to test AI models. You can edit it afterwards. <a href="/privacy" target="_blank" rel="noreferrer" className="text-brand-700 underline underline-offset-2 hover:no-underline">What we keep and why</a>.
       </p>
       {outstanding.length > 0 && (
@@ -517,9 +676,9 @@ function ReviewScreen({ form, goTo, issues }: {
 
       <div className="space-y-4">
         {PHASES.map((p) => {
-          const screens = phaseScreens(p.n).filter((s) => s.kind !== "review");
+          const screens = inWalkOrder(phaseScreens(p.n).filter((s) => s.kind !== "review"));
           const shown = screens.filter((s) => screenFilled(s.kind, form) || !s.optional);
-          const hidden = emptyOptional(form, p.n);
+          const hidden = inWalkOrder(emptyOptional(form, p.n));
           if (shown.length === 0 && hidden.length === 0) return null;
           const isOpen = !!expanded[p.n];
           return (
@@ -532,7 +691,7 @@ function ReviewScreen({ form, goTo, issues }: {
                   <ReviewRow
                     key={s.id}
                     label={screenLabel(s.kind)}
-                    value={screenSummary(s.kind, form)}
+                    value={reviewValue(s, form)}
                     missing={!screenFilled(s.kind, form)}
                     // "Not provided" is wrong when the author provided
                     // constraints and also ticked the box; say which it is.
@@ -542,6 +701,9 @@ function ReviewScreen({ form, goTo, issues }: {
                     onEdit={() => goTo(s.id)}
                   />
                 ))}
+                {p.n === 2 && form.situational_none_declared && (
+                  <ReviewRow label="When it depends" value="Nothing to add" onEdit={() => goTo("2.w")} />
+                )}
                 {hidden.length > 0 && (
                   <div>
                     <div className="flex items-baseline gap-3 px-4 py-2.5">
@@ -560,12 +722,7 @@ function ReviewScreen({ form, goTo, issues }: {
                     {isOpen && (
                       <div className="divide-y divide-neutral-100 border-t border-neutral-100">
                         {hidden.map((s) => (
-                          <button key={s.id} type="button" onClick={() => goTo(s.id)}
-                            className="flex w-full items-baseline gap-3 px-4 py-2.5 text-left transition-colors hover:bg-neutral-50">
-                            <span className="w-40 shrink-0 text-xs font-medium text-neutral-500 sm:w-52">{screenLabel(s.kind)}</span>
-                            <span className="min-w-0 flex-1 truncate text-sm italic text-neutral-300">Not added</span>
-                            <span className="shrink-0 text-xs font-medium text-brand-700">Edit</span>
-                          </button>
+                          <ReviewRow key={s.id} label={screenLabel(s.kind)} value={<span className="italic text-neutral-500">Not added</span>} onEdit={() => goTo(s.id)} />
                         ))}
                       </div>
                     )}
@@ -599,6 +756,17 @@ export function GuidedFlow({ form, set, screenId, goTo, toggleArchetype, onSubmi
   // Blockers that gate submission, so the Submit button (far below the phase
   // cards on review) can say what is still missing without a scroll back up.
   const outstanding = isReview ? requiredIssues(form) : [];
+  const fold = screen ? foldFor(screen.id) : null;
+
+  // Text boxes grow with what is in them, so a long answer is read whole
+  // (drafts that load later included: this runs on every form change).
+  const cardRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    cardRef.current?.querySelectorAll("textarea").forEach((el) => {
+      el.style.height = "auto";
+      el.style.height = `${el.scrollHeight + 2}px`;
+    });
+  }, [step.id, form]);
 
   return (
     <div className="space-y-5">
@@ -606,16 +774,14 @@ export function GuidedFlow({ form, set, screenId, goTo, toggleArchetype, onSubmi
 
       {/* key= remounts on navigation so the enter animation replays and
           per-screen local state (accordion rows, learn-more) resets. */}
-      <div key={step.id} className="cg-screen-enter cg-card px-5 py-7 sm:px-10 sm:py-9">
+      <div key={step.id} ref={cardRef} className="cg-screen-enter cg-card px-5 py-7 sm:px-10 sm:py-9">
         {/* No eyebrow: the phase bar + dots directly above already say where
             the author is — repeating it here was pure noise. */}
         {step.kind === "enrichment" ? (
           <>
             <h2 className="font-serif text-xl font-semibold leading-snug text-neutral-900 sm:text-2xl">Add more detail</h2>
             <p className="mt-2 max-w-prose text-sm leading-relaxed text-neutral-500">
-              {step.phase === 1
-                ? "Optional. Context that tells a later reader what the case is testing."
-                : "Optional, but these make the case stronger."}
+              Optional, but these make the case stronger.
             </p>
             <div className="mt-6">
               <OptionalMenu
@@ -625,6 +791,14 @@ export function GuidedFlow({ form, set, screenId, goTo, toggleArchetype, onSubmi
                 toggleArchetype={toggleArchetype}
                 openKey={openGroup?.key ?? null}
               />
+            </div>
+          </>
+        ) : step.kind === "bundle" ? (
+          <>
+            <h2 className="font-serif text-xl font-semibold leading-snug text-neutral-900 sm:text-2xl">{step.bundle.question}</h2>
+            <p className="mt-2.5 max-w-prose text-sm leading-relaxed text-neutral-500">{step.bundle.help}</p>
+            <div className="mt-6">
+              <BundleBody bundle={step.bundle} form={form} set={set} toggleArchetype={toggleArchetype} />
             </div>
           </>
         ) : (
@@ -639,15 +813,28 @@ export function GuidedFlow({ form, set, screenId, goTo, toggleArchetype, onSubmi
               {isReview ? (
                 <ReviewScreen form={form} goTo={goTo} issues={issues} />
               ) : (
-                <ScreenBody
-                  screen={screen!}
-                  form={form}
-                  set={set}
-                  toggleArchetype={toggleArchetype}
-                  onEnter={goNext}
-                  showSafetyPrompt={screen!.kind === "safety_harm" && screenIssue}
-                  showProvenancePrompt={screen!.kind === "provenance" && screenIssue}
-                />
+                <>
+                  <ScreenBody
+                    screen={screen!}
+                    form={form}
+                    set={set}
+                    toggleArchetype={toggleArchetype}
+                    onEnter={goNext}
+                    showSafetyPrompt={screen!.kind === "safety_harm" && screenIssue}
+                    showProvenancePrompt={screen!.kind === "provenance" && screenIssue}
+                  />
+                  {fold && (
+                    <div className="mt-6 border-t border-neutral-100">
+                      <OptionalGroupRow
+                        group={fold}
+                        form={form}
+                        set={set}
+                        toggleArchetype={toggleArchetype}
+                        defaultOpen={!!foldTarget(screenId) || groupScreens(fold).some((s) => screenFilled(s.kind, form))}
+                      />
+                    </div>
+                  )}
+                </>
               )}
             </div>
           </>
@@ -700,12 +887,13 @@ export function GuidedFlow({ form, set, screenId, goTo, toggleArchetype, onSubmi
                 : "Submit"}
           </button>
         )}
-        <button type="button" onClick={onOpenSource} aria-label="Open the NSTG source panel"
-          className="cg-btn-secondary flex h-9 w-10 items-center justify-center px-0">
+        <button type="button" onClick={onOpenSource}
+          className="cg-btn-secondary flex h-9 items-center justify-center gap-1.5 px-3">
           <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M3 4.5A1.5 1.5 0 0 1 4.5 3H9v14H4.5A1.5 1.5 0 0 1 3 15.5v-11Z" />
             <path d="M17 4.5A1.5 1.5 0 0 0 15.5 3H11v14h4.5a1.5 1.5 0 0 0 1.5-1.5v-11Z" />
           </svg>
+          Guideline
         </button>
       </div>
     </div>

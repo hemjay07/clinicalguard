@@ -185,6 +185,9 @@ export interface EvalCasePayload {
   monitoring: { required_elements: string[]; expected_elements: string[] };
   // Flat by design (ADR-028): a finding either warrants escalation or not.
   escalation: string[];
+  // "Nothing to add" on the "When it depends" step (situational items and
+  // escalation). Stored in the case JSON; no column.
+  situational_none_declared: boolean;
   safety: { free_text: string[]; none_declared: boolean };
   reasoning_archetypes: string[];
   other_archetypes: string[];

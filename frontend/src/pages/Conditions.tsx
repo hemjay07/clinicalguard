@@ -16,7 +16,7 @@ export function Conditions() {
 
   return (
     <PageContainer>
-      <h1 className="text-2xl font-semibold text-neutral-900">NSTG Conditions</h1>
+      <h1 className="cg-page-title">NSTG Conditions</h1>
       <p className="mt-1 text-slate-600">
         Browse the {data?.length ?? "…"} conditions ingested from the NSTG and the structured
         data available for each. Click a condition to view its full structured data.
@@ -65,7 +65,7 @@ export function Conditions() {
               ))}
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="px-4 py-6 text-center text-slate-400">
+                  <td colSpan={7} className="px-4 py-6 text-center text-slate-500">
                     No conditions match "{q}".
                   </td>
                 </tr>

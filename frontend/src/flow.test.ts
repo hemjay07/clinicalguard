@@ -12,6 +12,7 @@ import {
   displayNumber,
   emptyOptional,
   enrichmentTarget,
+  foldTarget,
   isValidFlowParam,
   phaseSteps,
   screenById,
@@ -26,18 +27,23 @@ import { ARCHETYPES } from "./guidance";
 const form = (patch: Partial<FormState> = {}): FormState => ({ ...EMPTY, ...patch });
 
 describe("displayed step numbers", () => {
-  it("reads 1 2 + / 1 2 3 4 5 + / 1 2 with no gaps", () => {
-    // Phase 1 gained a "+" step: ADR-035 moved "About this case" back here as a
-    // collapsed optional group. Phase 2 keeps its five core screens + "+".
+  it("reads 1 2 / 1 2 3 4 5 + 6 / 1 2 with no gaps", () => {
+    // v1 (Dec 2026): "About this case" folds under the scenario, so phase 1
+    // has no "+" step. Phase 2 walks the four core screens, "When it depends",
+    // the "+" step, then provenance.
     const shown = PHASES.map((p) => phaseSteps(p.n).map(displayNumber).join(" "));
-    expect(shown).toEqual(["1 2 +", "1 2 3 4 5 +", "1 2"]);
+    expect(shown).toEqual(["1 2", "1 2 3 4 5 + 6", "1 2"]);
   });
 
   it("numbers by position even though the underlying ids are out of order", () => {
-    // Provenance kept id 1.5 when it moved into phase 2; it must still show 5.
-    const provenance = phaseSteps(2).find((s) => s.kind === "screen" && s.screen.kind === "provenance")!;
+    // Provenance kept id 1.5 when it moved into phase 2; it now comes after the
+    // optional extras and must show 6 (the "+" takes no number).
+    const steps = phaseSteps(2);
+    const provenance = steps.find((s) => s.kind === "screen" && s.screen.kind === "provenance")!;
     expect(provenance.id).toBe("1.5");
-    expect(displayNumber(provenance)).toBe("5");
+    expect(displayNumber(provenance)).toBe("6");
+    expect(steps.indexOf(provenance)).toBe(steps.length - 1);
+    expect(steps[steps.length - 2].kind).toBe("enrichment");
   });
 });
 
@@ -50,16 +56,30 @@ describe("resuming a case", () => {
   });
 
   it("sends an optional question to the grouped step, with its group opened", () => {
-    const target = enrichmentTarget("2.6"); // situational investigations
-    expect(target?.key).toBe("situational");
-    expect(FLOW_STEPS[stepIndexForScreen("2.6")].kind).toBe("enrichment");
+    const target = enrichmentTarget("2.10"); // complications
+    expect(target?.key).toBe("complications");
+    expect(FLOW_STEPS[stepIndexForScreen("2.10")].kind).toBe("enrichment");
   });
 
-  it("opens 'About this case' as a phase-1 group (ADR-035)", () => {
-    expect(enrichmentTarget("1.3")?.key).toBe("about");
-    const step = FLOW_STEPS[stepIndexForScreen("1.3")];
-    expect(step.kind).toBe("enrichment");
-    expect(step.phase).toBe(1);
+  it("sends situational items and escalation to the 'When it depends' step, right after Treatments", () => {
+    for (const id of ["2.6", "2.9", "2.12"]) {
+      const step = FLOW_STEPS[stepIndexForScreen(id)];
+      expect(step.kind, id).toBe("bundle");
+      expect(step.id).toBe("2.w");
+    }
+    const i = FLOW_STEPS.findIndex((s) => s.id === "2.w");
+    expect(FLOW_STEPS[i - 1].id).toBe("2.7");
+  });
+
+  it("opens 'About this case' folded under the scenario (ADR-035, [2654])", () => {
+    expect(foldTarget("1.3")?.key).toBe("about");
+    expect(FLOW_STEPS[stepIndexForScreen("1.3")].id).toBe("1.2");
+    expect(FLOW_STEPS[stepIndexForScreen("1.4")].id).toBe("1.2");
+  });
+
+  it("resumes a draft saved on the retired phase-1 optional step at the scenario", () => {
+    expect(isValidFlowParam("1.more")).toBe(true);
+    expect(FLOW_STEPS[stepIndexForScreen("1.more")].id).toBe("1.2");
   });
 
   it("resolves a retired Expected screen id to its core screen", () => {
@@ -122,6 +142,10 @@ describe("review summaries", () => {
 
 describe("optional sections", () => {
   it("counts only unanswered optional screens", () => {
+    // "Nothing to add" on "When it depends" means considered, not missing.
+    const declared = emptyOptional(form({ situational_none_declared: true })).map((s) => s.id);
+    expect(declared).not.toContain("2.6");
+    expect(declared).not.toContain("2.12");
     const before = emptyOptional(form()).length;
     const after = emptyOptional(form({ complications: "Cerebral malaria" })).length;
     expect(after).toBe(before - 1);

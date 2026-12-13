@@ -56,7 +56,7 @@ export function NoteLink({ flow, context, label = "Something unclear on this scr
     return (
       <button
         onClick={() => { setOpen(true); setState("idle"); }}
-        className="text-xs font-medium text-neutral-400 transition-colors hover:text-neutral-600"
+        className="text-xs font-medium text-neutral-500 transition-colors hover:text-neutral-600"
       >
         {label} <span className="text-neutral-500 underline underline-offset-2">Leave a note</span>
       </button>
@@ -73,7 +73,7 @@ export function NoteLink({ flow, context, label = "Something unclear on this scr
             <p className="text-xs leading-relaxed text-neutral-500">
               Jot it here and keep going, it helps us fix the tool. No need to wait for a reply.
             </p>
-            <button onClick={() => { setOpen(false); setState("idle"); }} aria-label="Close" className="text-neutral-400 hover:text-neutral-600">✕</button>
+            <button onClick={() => { setOpen(false); setState("idle"); }} aria-label="Close" className="text-neutral-500 hover:text-neutral-600">✕</button>
           </div>
           <div className="mt-2.5 flex gap-2">
             <input

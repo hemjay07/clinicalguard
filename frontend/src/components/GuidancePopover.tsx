@@ -83,7 +83,7 @@ export function GuidanceIcon({ title, text }: { title: string; text: string }) {
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="rounded p-1 text-neutral-400 hover:bg-neutral-100"
+                className="rounded p-1 text-neutral-500 hover:bg-neutral-100"
                 aria-label="Close guidance"
               >
                 ✕

@@ -4,8 +4,8 @@ import { PageContainer } from "../components/ui";
 export function NotFound() {
   return (
     <PageContainer>
-      <div className="mx-auto max-w-xl py-10">
-        <h1 className="font-serif text-2xl font-semibold text-neutral-900">Page not found</h1>
+      <div className="mx-auto max-w-xl py-10 lg:mx-0">
+        <h1 className="cg-page-title">Page not found</h1>
         <p className="mt-2 text-slate-600">There is no page at this address. It may have moved.</p>
         <ul className="mt-5 space-y-2 text-brand-700">
           <li><Link to="/" className="font-medium hover:underline">Home</Link></li>

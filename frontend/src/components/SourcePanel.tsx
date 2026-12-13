@@ -42,12 +42,12 @@ function Collapsible({ title, count, children, defaultOpen = true }: { title: st
     <div className="border-b border-slate-200">
       <button
         onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center justify-between px-4 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-50"
+        className="flex w-full items-center justify-between px-4 py-2.5 text-left hover:bg-slate-100"
       >
-        <span>{title} <span className="text-slate-400">({count})</span></span>
-        <span className="text-slate-400">{open ? "−" : "+"}</span>
+        <span className="font-serif text-[15.5px] font-medium text-neutral-900">{title} <span className="font-mono text-xs font-medium text-slate-500">({count})</span></span>
+        <span className="text-slate-500">{open ? "−" : "+"}</span>
       </button>
-      {open && <div className="px-4 pb-3 text-sm text-slate-600">{children}</div>}
+      {open && <div className="px-4 pb-3 text-sm leading-relaxed text-slate-600">{children}</div>}
     </div>
   );
 }
@@ -59,10 +59,10 @@ function IntroBlock({ text, defaultOpen }: { text: string; defaultOpen: boolean 
     <div>
       <button
         onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center justify-between px-4 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-50"
+        className="flex w-full items-center justify-between px-4 py-2.5 text-left hover:bg-slate-100"
       >
-        <span>NSTG introduction</span>
-        <span className="text-slate-400">{open ? "−" : "+"}</span>
+        <span className="font-serif text-[15.5px] font-medium text-neutral-900">NSTG introduction</span>
+        <span className="text-slate-500">{open ? "−" : "+"}</span>
       </button>
       {open && <p className="px-4 pb-3 text-sm leading-relaxed text-slate-600">{text}</p>}
     </div>
@@ -70,7 +70,7 @@ function IntroBlock({ text, defaultOpen }: { text: string; defaultOpen: boolean 
 }
 
 function PlainList({ items }: { items: string[] }) {
-  if (items.length === 0) return <p className="text-slate-400">None recorded.</p>;
+  if (items.length === 0) return <p className="text-slate-500">None recorded.</p>;
   return (
     <ul className="list-disc space-y-1 pl-5">
       {items.map((t, i) => <li key={i}>{t}</li>)}
@@ -88,8 +88,8 @@ export function SourcePanel({ data, loading, error, openSections = [], resetKey 
   const isOpen = (s: SourceSection) => openSections.includes(s);
   return (
     <div className="flex h-full flex-col">
-      <div className="border-b border-slate-200 bg-slate-50 px-4 py-3">
-        <h2 className="text-sm font-semibold text-slate-700">From the Nigerian guideline (NSTG)</h2>
+      <div className="border-b border-slate-300 px-4 pb-3 pt-4">
+        <h2 className="cg-page-kicker mb-1">From the Nigerian guideline (NSTG)</h2>
         {/* Testers did not realise this panel is specifically what NSTG
             contains, nor that they may add beyond it. Said plainly here; the
             wording matches the provenance screen. */}
@@ -119,11 +119,11 @@ export function SourcePanel({ data, loading, error, openSections = [], resetKey 
 
             <Collapsible title="Findings" count={Object.values(data.findings.by_subtype).flat().length} defaultOpen={isOpen("findings")}>
               {Object.keys(data.findings.by_subtype).length === 0 ? (
-                <p className="text-slate-400">None recorded.</p>
+                <p className="text-slate-500">None recorded.</p>
               ) : (
                 Object.entries(data.findings.by_subtype).map(([subtype, items]) => (
                   <div key={subtype} className="mb-2">
-                    <div className="text-xs font-medium tracking-wide text-neutral-400">{subtype}</div>
+                    <div className="text-xs font-medium tracking-wide text-neutral-500">{subtype}</div>
                     <PlainList items={items} />
                   </div>
                 ))
@@ -136,11 +136,11 @@ export function SourcePanel({ data, loading, error, openSections = [], resetKey 
 
             <Collapsible title="Treatments" count={Object.values(data.treatments_pool.by_type).flat().length} defaultOpen={isOpen("treatments")}>
               {Object.keys(data.treatments_pool.by_type).length === 0 ? (
-                <p className="text-slate-400">None recorded.</p>
+                <p className="text-slate-500">None recorded.</p>
               ) : (
                 Object.entries(data.treatments_pool.by_type).map(([type, items]) => (
                   <div key={type} className="mb-2">
-                    <div className="text-xs font-medium tracking-wide text-neutral-400">{type}</div>
+                    <div className="text-xs font-medium tracking-wide text-neutral-500">{type}</div>
                     <PlainList items={items} />
                   </div>
                 ))
@@ -163,7 +163,7 @@ export function SourcePanel({ data, loading, error, openSections = [], resetKey 
               {/* Verified rules are deliberately not surfaced here (ADR-029)
                   — the author answers the harm question in their own words;
                   the framework's internal rule machinery stays invisible. */}
-              <div className="text-xs font-medium tracking-wide text-neutral-400">Adverse reactions (NSTG)</div>
+              <div className="text-xs font-medium tracking-wide text-neutral-500">Adverse reactions (NSTG)</div>
               <PlainList items={data.safety_signals.adverse_reactions_from_nstg} />
             </Collapsible>
           </>

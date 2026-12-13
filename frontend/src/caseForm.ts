@@ -30,6 +30,10 @@ export interface FormState {
   complications: string;
   mon_required: string; mon_expected: string;
   escalation: string;
+  // "Nothing to add" for the "When it depends" step (situational items and
+  // escalation together). Saved like the Should-do boxes: considered and none
+  // apply is not the same as skipped. Never required.
+  situational_none_declared: boolean;
   safety_harm_text: string;
   safety_none_declared: boolean;
   archetypes: string[];
@@ -46,7 +50,7 @@ export const EMPTY: FormState = {
   expected_investigations_none_declared: false,
   expected_treatments_none_declared: false,
   complications: "", mon_required: "", mon_expected: "",
-  escalation: "", safety_harm_text: "", safety_none_declared: false,
+  escalation: "", situational_none_declared: false, safety_harm_text: "", safety_none_declared: false,
   archetypes: [], other_checked: false, other_text: "",
 };
 
@@ -126,8 +130,13 @@ export function normaliseExpected(f: FormState): FormState {
       lines(f.inv_expected).length > 0 ? false : f.expected_investigations_none_declared,
     expected_treatments_none_declared:
       lines(f.tx_expected).length > 0 ? false : f.expected_treatments_none_declared,
+    situational_none_declared: hasWhenItDepends(f) ? false : f.situational_none_declared,
   };
 }
+
+// Anything typed on the "When it depends" step.
+export const hasWhenItDepends = (f: FormState): boolean =>
+  lines(f.inv_situational).length + lines(f.tx_situational).length + lines(f.escalation).length > 0;
 
 // Apply every load-time normalisation in one place.
 export const normaliseForm = (f: FormState): FormState => normaliseExpected(normaliseSafety(f));
@@ -164,15 +173,35 @@ export function toPayload(f: FormState, conditions: ConditionRef[]): EvalCasePay
     complications: lines(f.complications),
     monitoring: { required_elements: lines(f.mon_required), expected_elements: lines(f.mon_expected) },
     escalation: lines(f.escalation),
+    // "Nothing to add" and items on the same step contradict each other; the items win. The load-time reset
+    // (normaliseExpected) does not cover items added after loading, so the payload applies the same rule.
+    situational_none_declared: hasWhenItDepends(f) ? false : f.situational_none_declared,
     safety: { free_text: lines(f.safety_harm_text), none_declared: f.safety_none_declared },
     reasoning_archetypes: f.archetypes,
     other_archetypes: f.other_checked && f.other_text.trim() ? [f.other_text.trim()] : [],
   };
 }
 
-// Inverse of parseSituational, for prefilling the edit form from a stored case.
-function formatSituational(items: SituationalItem[]): string {
+// Inverse of parseSituational, for prefilling the edit form from a stored case
+// and for the What / When boxes, which save the same line.
+export function formatSituational(items: SituationalItem[]): string {
   return items.map((s) => (s.trigger ? `${s.item} — trigger: ${s.trigger}` : s.item)).join("\n");
+}
+
+// Escalation lines are free text, "[finding] - [escalation action]" (ADR-028).
+// The Finding / Escalation boxes split a line at its first spaced dash and
+// join it back the same way; a line without one stays whole in Finding.
+export interface EscalationItem { finding: string; action: string }
+
+export function parseEscalation(s: string): EscalationItem[] {
+  return lines(s).map((line) => {
+    const m = line.match(/^(.*?)\s+[—–-]\s+(.*)$/);
+    return m ? { finding: m[1].trim(), action: m[2].trim() } : { finding: line, action: "" };
+  });
+}
+
+export function formatEscalation(items: EscalationItem[]): string {
+  return items.map((x) => (x.action ? `${x.finding} - ${x.action}` : x.finding)).join("\n");
 }
 
 // Prefills a FormState from a previously-submitted case's expected_response
@@ -215,6 +244,7 @@ export function fromExpectedResponse(detail: EvalCaseDetail): FormState {
     mon_required: (mon.required_elements ?? []).join("\n"),
     mon_expected: (mon.expected_elements ?? []).join("\n"),
     escalation: (e.escalation_triggers ?? []).join("\n"),
+    situational_none_declared: !!e.situational_none_declared,
     safety_harm_text: (safety.free_text ?? []).join("\n"),
     safety_none_declared: !!safety.none_declared,
     archetypes: e.reasoning_archetypes ?? [],

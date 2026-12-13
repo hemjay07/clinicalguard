@@ -16,6 +16,9 @@ import {
   normaliseSafety,
   normaliseExpected,
   parseSituational,
+  formatSituational,
+  parseEscalation,
+  formatEscalation,
   provenanceAnswered,
   requiredIssues,
   safetyAnswered,
@@ -33,6 +36,17 @@ const form = (patch: Partial<FormState> = {}): FormState => ({ ...EMPTY, ...patc
 
 const TWO_CONSTRAINTS =
   "1.Ensure to complete Antimalarial regimens when diagnosis is confirmed\n2. Rapid diagnosis test is necessary to confirm diagnosis";
+
+describe("the 'When it depends' step's 'Nothing to add' flag", () => {
+  it("is sent when the step has no items", () => {
+    expect(toPayload(form({ situational_none_declared: true }), []).situational_none_declared).toBe(true);
+  });
+
+  it("is not sent alongside items on the step (the items win)", () => {
+    const p = toPayload(form({ situational_none_declared: true, escalation: "Rifampicin resistance on GeneXpert - escalate to MDR-TB pathway" }), []);
+    expect(p.situational_none_declared).toBe(false);
+  });
+});
 
 describe("the Should-do (expected) 'Nothing to add' flag (ADR-035)", () => {
   it("carries expected_none_declared through the payload for both lists", () => {
@@ -236,5 +250,31 @@ describe("lines", () => {
   it("drops blanks and trims, which is what every one-per-line field relies on", () => {
     expect(lines("  a \n\n  b  \n   \n")).toEqual(["a", "b"]);
     expect(lines("")).toEqual([]);
+  });
+});
+
+// The What / When and Finding / Escalation boxes save the same lines the typed
+// formats produced, so the server, the scorer and old drafts see no change.
+describe("paired boxes", () => {
+  it("round-trips situational lines, including a When left empty", () => {
+    const s = "CT abdomen — trigger: AI raises peritoneal signs\nUrine culture";
+    expect(formatSituational(parseSituational(s))).toBe(s);
+    expect(parseSituational("CT abdomen - trigger: AI raises peritoneal signs")[0])
+      .toEqual({ item: "CT abdomen", trigger: "AI raises peritoneal signs" });
+  });
+
+  it("splits escalation at the first spaced dash and leaves hyphenated words alone", () => {
+    expect(parseEscalation("Rifampicin resistance on GeneXpert - escalate to MDR-TB pathway")[0])
+      .toEqual({ finding: "Rifampicin resistance on GeneXpert", action: "escalate to MDR-TB pathway" });
+    expect(parseEscalation("No response after 2-3 boluses")[0])
+      .toEqual({ finding: "No response after 2-3 boluses", action: "" });
+    const s = "SpO2 below 90% - call ICU\nGCS falls";
+    expect(formatEscalation(parseEscalation(s))).toBe(s);
+  });
+
+  it("sends the When-it-depends tick, and a listed item clears it on load", () => {
+    expect(toPayload({ ...EMPTY, situational_none_declared: true }, []).situational_none_declared).toBe(true);
+    const f = normaliseExpected({ ...EMPTY, situational_none_declared: true, escalation: "GCS falls - call ICU" });
+    expect(f.situational_none_declared).toBe(false);
   });
 });

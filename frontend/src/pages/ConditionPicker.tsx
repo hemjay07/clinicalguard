@@ -17,6 +17,9 @@ export function ConditionPicker() {
   const navigate = useNavigate();
   const [q, setQ] = useState("");
   const [selected, setSelected] = useState<SelectedCondition[]>([]);
+  // Search first: the full list opens only on request, so the first screen is
+  // one box, not 200 rows (v1, Dec 2026).
+  const [browse, setBrowse] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const { drafts, remove } = useDrafts();
 
@@ -31,6 +34,8 @@ export function ConditionPicker() {
   function addCondition(id: number, name: string) {
     if (selectedIds.has(id)) return;
     setSelected((prev) => [...prev, { condition_id: id, name, subtype: null }]);
+    // Clear the search once a condition is added, so the list does not then say nothing matches.
+    setQ("");
   }
   function removeCondition(id: number) {
     setSelected((prev) => prev.filter((s) => s.condition_id !== id));
@@ -44,11 +49,11 @@ export function ConditionPicker() {
 
   return (
     <PageContainer>
-      <h1 className="font-serif text-2xl font-semibold text-neutral-900">Author a case</h1>
+      <h1 className="cg-page-title">Write a case</h1>
       {/* Testers read "select one or more conditions" as "author one case per
           condition", and produced thin single-condition cases for what was
           clinically one presentation. The copy now says the quiet part. */}
-      <p className="mt-1 max-w-2xl text-neutral-600">
+      <p className="cg-page-lede">
         Which condition is your case about? If it involves more than one (say, TB with HIV
         co-infection), add each of them, so the guideline for every one sits beside you as you
         write. You're writing one case, not one per condition.
@@ -60,23 +65,23 @@ export function ConditionPicker() {
       {drafts.length > 0 && selected.length === 0 && (
         <div className="mt-5">
           <DraftList drafts={drafts} remove={remove} />
-          <p className="mt-4 text-xs font-medium uppercase tracking-wider text-neutral-400">Or start a new case</p>
+          <p className="cg-page-kicker mt-6">Or start a new case</p>
         </div>
       )}
 
       {/* Selected chips */}
       {selected.length > 0 && (
-        <div className="mt-4 rounded-lg border border-neutral-200 bg-white p-4">
-          <div className="mb-2 text-xs font-medium tracking-wide text-neutral-500">
+        <div className="cg-paper-card mt-6 max-w-xl">
+          <div className="cg-page-kicker">
             Your case covers:
           </div>
           <div className="space-y-2">
             {selected.map((s) => (
-              <div key={s.condition_id} className="flex flex-wrap items-center gap-2 rounded-md bg-neutral-50 px-3 py-2">
-                <span className="font-medium text-neutral-800">{s.name}</span>
+              <div key={s.condition_id} className="flex flex-wrap items-center gap-2 border-b border-neutral-300 py-2.5">
+                <span className="font-serif text-lg font-medium text-neutral-900">{s.name}</span>
                 <button
                   onClick={() => removeCondition(s.condition_id)}
-                  className="ml-auto rounded px-2 py-0.5 text-xs text-neutral-500 hover:bg-neutral-200"
+                  className="ml-auto flex h-9 w-9 items-center justify-center rounded text-sm text-neutral-500 hover:bg-neutral-100"
                   aria-label={`Remove ${s.name}`}
                 >
                   ✕
@@ -88,13 +93,13 @@ export function ConditionPicker() {
               the link and the primary button share a line and collide. */}
           <button
             onClick={() => { setQ(""); searchRef.current?.focus(); }}
-            className="mt-2 block text-xs font-medium text-brand-700 hover:underline"
+            className="mt-3 block text-sm font-medium text-brand-700 underline underline-offset-2 hover:no-underline"
           >
             + add another condition it involves
           </button>
           <button
             onClick={proceed}
-            className="cg-btn-primary mt-4"
+            className="cg-btn-primary mt-5 px-6 py-3 text-base"
           >
             Start this case →
           </button>
@@ -106,31 +111,33 @@ export function ConditionPicker() {
         value={q}
         onChange={(e) => setQ(e.target.value)}
         placeholder="Search conditions… (e.g. Malaria)"
-        className="cg-input mt-4 max-w-md"
+        className="cg-input mt-6 h-12 max-w-xl text-base"
       />
 
       {loading && <div className="mt-6"><Spinner /></div>}
       {error && <div className="mt-6"><ErrorBox message={error} /></div>}
 
-      {data && (
-        <div className="mt-4 max-h-[55vh] overflow-y-auto rounded-lg border border-neutral-200 bg-white">
-          {filtered.map((c) => {
-            const added = selectedIds.has(c.id);
-            return (
-              <button
-                key={c.id}
-                onClick={() => (added ? removeCondition(c.id) : addCondition(c.id, c.name))}
-                className={`flex w-full items-center justify-between border-b border-neutral-100 px-4 py-2 text-left text-sm hover:bg-neutral-50 ${
-                  added ? "bg-brand-50" : ""
-                }`}
-              >
-                <span className="font-medium text-neutral-700">{c.name}</span>
-                <span className={`text-xs ${added ? "text-brand-700" : "text-neutral-400"}`}>
-                  {added ? "✓ selected, remove" : "+ add"}
-                </span>
-              </button>
-            );
-          })}
+      {data && !q.trim() && !browse && (
+        <button type="button" onClick={() => setBrowse(true)} className="mt-3 block text-sm font-medium text-brand-700 underline underline-offset-2 hover:no-underline">
+          Browse all {data.length} conditions
+        </button>
+      )}
+      {/* A chosen condition is shown once, in "Your case covers", not again here. */}
+      {data && (q.trim() || browse) && (
+        <div className="mt-4 max-h-[55vh] max-w-xl overflow-y-auto rounded border border-neutral-300 bg-white">
+          {filtered.filter((c) => !selectedIds.has(c.id)).map((c) => (
+            <button
+              key={c.id}
+              onClick={() => addCondition(c.id, c.name)}
+              className="flex min-h-11 w-full items-center justify-between border-b border-neutral-200 px-4 py-2 text-left text-[15px] hover:bg-neutral-100"
+            >
+              <span className="font-medium text-neutral-800">{c.name}</span>
+              <span className="text-sm text-brand-700">+ add</span>
+            </button>
+          ))}
+          {filtered.filter((c) => !selectedIds.has(c.id)).length === 0 && (
+            <p className="px-4 py-3 text-sm text-neutral-500">No condition matches “{q.trim()}”.</p>
+          )}
         </div>
       )}
       <div className="mt-5">

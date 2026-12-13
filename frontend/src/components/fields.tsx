@@ -99,7 +99,7 @@ export function ProvenancePicker({ form, set, showPrompt }: {
 
       <div className="mt-3">
         <GuidanceIcon title="Why the source matters" text={PROVENANCE_GUIDANCE} />{" "}
-        <span className="text-xs text-neutral-400">Why this matters</span>
+        <span className="text-xs text-neutral-500">Why this matters</span>
       </div>
     </div>
   );
@@ -108,11 +108,19 @@ export function ProvenancePicker({ form, set, showPrompt }: {
 // Worked example shown inline under a question. Previously hidden behind a
 // "Show an example" toggle — a physician tester never found it, so the example
 // now sits at the point of confusion rather than behind a discovery step.
-export function InlineExample({ text }: { text: string }) {
+// On a phone the example folds, so the box being written in stays on screen;
+// from sm up it shows open, beside nothing else.
+export function InlineExample({ text, label = "Example" }: { text: string; label?: string }) {
   return (
-    <div className="mt-3 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5">
-      <div className="text-xs font-medium text-neutral-500">Example</div>
-      <p className="mt-1 text-sm italic leading-relaxed text-neutral-600">{text}</p>
-    </div>
+    <>
+      <details className="mt-3 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 sm:hidden">
+        <summary className="cursor-pointer text-xs font-medium text-neutral-600">{label}</summary>
+        <p className="mt-1 text-sm italic leading-relaxed text-neutral-600">{text}</p>
+      </details>
+      <div className="mt-3 hidden rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 sm:block">
+        <div className="text-xs font-medium text-neutral-500">{label}</div>
+        <p className="mt-1 text-sm italic leading-relaxed text-neutral-600">{text}</p>
+      </div>
+    </>
   );
 }

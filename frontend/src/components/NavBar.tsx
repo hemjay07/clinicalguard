@@ -1,18 +1,18 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { NavLink, Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../AuthContext";
 import { getAuthorView, setAuthorView, subscribeAuthorView } from "../authorView";
 import type { ViewMode } from "../authorView";
+import { Mark, drawMarkOnce } from "./Mark";
 
-const GITHUB_URL = "https://github.com/hemjay07/clinicalguard";
+export const GITHUB_URL = "https://github.com/hemjay07/clinicalguard";
 
-// Nav hierarchy (v1.6): things users DO (Cases, Rating task, Author CTA)
-// stay visible; reference material lives one click deep in a dropdown;
-// account chrome (Feedback, GitHub, Log out) lives behind the user's name.
-// The wordmark is the Home link — no separate Home item.
+// Nav hierarchy (v1.6, kept in the rebuild): things users DO (Cases, Rating task, Write a case) stay
+// visible; reference material lives one click deep; account chrome sits last. The wordmark is the Home
+// link. This is the phone and small-tablet bar; from lg up the margin (Rail.tsx) carries the same links.
 const DO_LINKS = [{ to: "/cases", label: "Cases" }];
 
-const REFERENCE_LINKS = [
+export const REFERENCE_LINKS = [
   { to: "/about", label: "The framework" },
   { to: "/how-it-works", label: "How it works" },
   { to: "/pilot-results", label: "Pilot results" },
@@ -22,76 +22,18 @@ const REFERENCE_LINKS = [
   { to: "/methodology", label: "Methodology" },
 ];
 
-function desktopLinkClass({ isActive }: { isActive: boolean }) {
-  return `border-b-2 pb-0.5 text-sm font-medium transition-colors ${
-    isActive
-      ? "border-brand-700 text-neutral-900"
-      : "border-transparent text-neutral-500 hover:text-neutral-900"
-  }`;
-}
-
 function mobileLinkClass({ isActive }: { isActive: boolean }) {
   return `block rounded-lg px-4 py-3 text-base font-medium transition-colors ${
     isActive ? "bg-brand-50 text-brand-800" : "text-neutral-700 hover:bg-neutral-100"
   }`;
 }
 
-function menuItemClass({ isActive }: { isActive: boolean }) {
-  return `block rounded-md px-3 py-2 text-sm font-medium transition-colors ${
-    isActive ? "bg-brand-50 text-brand-800" : "text-neutral-600 hover:bg-neutral-100"
-  }`;
-}
-
-// Small dropdown shell: closes on outside click and on route change.
-function Dropdown({ trigger, active, children }: {
-  trigger: string;
-  active: boolean;
-  children: React.ReactNode;
-}) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  const location = useLocation();
-
-  useEffect(() => setOpen(false), [location.pathname]);
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
-  }, [open]);
-
-  return (
-    <div ref={ref} className="relative">
-      <button
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        className={`border-b-2 pb-0.5 text-sm font-medium transition-colors ${
-          active
-            ? "border-brand-700 text-neutral-900"
-            : "border-transparent text-neutral-500 hover:text-neutral-900"
-        }`}
-      >
-        {trigger} <span className="text-xs">▾</span>
-      </button>
-      {open && (
-        <div className="absolute left-0 top-full z-50 mt-2 w-48 rounded-lg border border-neutral-200 bg-white p-1.5 shadow-lg">
-          {children}
-        </div>
-      )}
-    </div>
-  );
-}
-
-export function NavBar() {
-  // Don't advertise "Author a case" while the user is already authoring one.
+export function NavBar({ everywhere = false }: { everywhere?: boolean }) {
+  // Don't advertise "Write a case" while the user is already authoring one.
   const location = useLocation();
   const authoring = location.pathname.startsWith("/author");
-  // While a case is actually being composed, the desktop header carries only
-  // the logo and the user menu. Cases, Rating task, Reference and GitHub are
-  // all invitations to leave a half-written case; the phone is unchanged
-  // because the hamburger already keeps them out of sight.
+  // While a case is being composed, the sheet also carries the Guided / Full form switch (the compose
+  // header has no room for it on a phone). On desktop the margin hides the leave-the-case links instead.
   const composing =
     location.pathname.startsWith("/author/compose") || /^\/cases\/[^/]+\/edit$/.test(location.pathname);
   const { user, logout } = useAuth();
@@ -101,83 +43,30 @@ export function NavBar() {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<ViewMode>(getAuthorView);
+  const [drawMark] = useState(() => drawMarkOnce(location.pathname));
 
   // Any navigation closes the sheet.
   useEffect(() => { setOpen(false); }, [location.pathname]);
   useEffect(() => subscribeAuthorView(setView), []);
 
-  const referenceActive = REFERENCE_LINKS.some((l) => location.pathname.startsWith(l.to));
   const switchView = (v: ViewMode) => { setView(v); setAuthorView(v); };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-neutral-200 bg-neutral-50/90 backdrop-blur">
-      <nav className="mx-auto flex w-full max-w-6xl items-center gap-5 px-4 py-3 sm:py-3.5">
-        <Link to="/" className="mr-1 font-serif text-lg font-semibold text-brand-700">ClinicalGuard</Link>
-
-        {/* Desktop: doing links + Reference dropdown; CTA and user menu right. */}
-        <div className="hidden flex-1 items-center gap-5 lg:flex">
-          {!composing && (
-            <>
-              {user && DO_LINKS.map((l) => (
-                <NavLink key={l.to} to={l.to} className={desktopLinkClass}>
-                  {l.label}
-                </NavLink>
-              ))}
-              {showRating && (
-                <NavLink to="/decompose" className={desktopLinkClass}>Rating task</NavLink>
-              )}
-              <Dropdown trigger="Reference" active={referenceActive}>
-                {REFERENCE_LINKS.map((l) => (
-                  <NavLink key={l.to} to={l.to} className={menuItemClass}>
-                    {l.label}
-                  </NavLink>
-                ))}
-              </Dropdown>
-            </>
-          )}
-          <div className="ml-auto flex items-center gap-4">
-            {/* The project repo, not the user's profile — shown to everyone. */}
-            {!composing && (
-              <a
-                href={GITHUB_URL}
-                target="_blank"
-                rel="noreferrer"
-                className="border-b-2 border-transparent pb-0.5 text-sm font-medium text-neutral-500 hover:text-neutral-900"
-              >
-                GitHub ↗
-              </a>
-            )}
-            {!authoring && (
-              <NavLink to="/author" className="cg-btn-primary px-4 py-1.5">
-                Author a case
-              </NavLink>
-            )}
-            {user ? (
-              <Dropdown trigger={user.display_name} active={false}>
-                {user.is_owner && (
-                  <NavLink to="/feedback" className={menuItemClass}>Feedback</NavLink>
-                )}
-                <button
-                  onClick={() => logout().then(() => navigate("/"))}
-                  className="block w-full rounded-md px-3 py-2 text-left text-sm font-medium text-neutral-600 transition-colors hover:bg-neutral-100"
-                >
-                  Log out
-                </button>
-              </Dropdown>
-            ) : (
-              <NavLink to="/login" className="border-b-2 border-transparent pb-0.5 text-sm font-medium text-neutral-500 hover:text-neutral-900">
-                Sign in
-              </NavLink>
-            )}
-          </div>
-        </div>
-
-        {/* Mobile: hamburger only. */}
+    // Phones and small tablets; from lg up the margin (Rail) carries the navigation, except on the walkthrough (everywhere).
+    <header className={`sticky top-0 z-40 border-b border-neutral-300 bg-neutral-100/95 backdrop-blur${everywhere ? "" : " lg:hidden"}`}>
+      <nav className="flex w-full items-center gap-3 px-4 py-2.5 sm:px-6">
+        <Link to="/" className="mr-auto inline-flex items-end gap-2 font-serif text-lg font-semibold text-brand-700">
+          <Mark size={22} className="mb-[2px] shrink-0" animate={drawMark} />
+          ClinicalGuard
+        </Link>
+        {!authoring && (
+          <NavLink to="/author" className="cg-btn-primary px-3.5 py-2 text-sm">Write a case</NavLink>
+        )}
         <button
           onClick={() => setOpen(!open)}
           aria-expanded={open}
           aria-label={open ? "Close menu" : "Open menu"}
-          className="ml-auto flex h-11 w-11 items-center justify-center rounded-lg text-neutral-700 transition-colors hover:bg-neutral-100 lg:hidden"
+          className="flex h-11 w-11 items-center justify-center rounded-lg text-neutral-700 transition-colors hover:bg-neutral-200"
         >
           <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true">
             {open ? (
@@ -198,13 +87,13 @@ export function NavBar() {
 
       {/* Mobile sheet — doing first, then reference group, then account. */}
       {open && (
-        <div className="cg-screen-enter border-t border-neutral-200 bg-neutral-50 px-3 pb-4 pt-2 lg:hidden">
+        <div className="cg-screen-enter border-t border-neutral-300 bg-neutral-100 px-3 pb-4 pt-2">
           {/* The authoring view switch has no room in the compose header on a
               phone, so it lives here — the one place a phone user already
               looks for the controls this page doesn't show. */}
           {composing && (
             <div className="mb-2 px-1">
-              <p className="px-3 pb-1.5 text-xs font-semibold uppercase tracking-wider text-neutral-400">View</p>
+              <p className="px-3 pb-1.5 text-xs font-semibold uppercase tracking-wider text-neutral-500">View</p>
               <div className="flex rounded-lg border border-neutral-200 bg-white p-1">
                 {([["guided", "Guided"], ["form", "Full form"]] as const).map(([key, label]) => (
                   <button
@@ -229,7 +118,7 @@ export function NavBar() {
             <NavLink to="/decompose" className={mobileLinkClass}>Rating task</NavLink>
           )}
 
-          <p className="mt-2 px-4 pb-1 pt-2 text-xs font-semibold uppercase tracking-wider text-neutral-400">
+          <p className="mt-2 px-4 pb-1 pt-2 text-xs font-semibold uppercase tracking-wider text-neutral-500">
             Reference
           </p>
           {REFERENCE_LINKS.map((l) => (
@@ -252,7 +141,7 @@ export function NavBar() {
           <div className="mt-2 border-t border-neutral-200 px-1 pt-3">
             {!authoring && (
               <NavLink to="/author" className="cg-btn-primary w-full py-2.5">
-                Author a case
+                Write a case
               </NavLink>
             )}
             <div className="mt-3 flex items-center justify-between px-3 text-sm text-neutral-500">

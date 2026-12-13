@@ -166,7 +166,7 @@ export function Decompose() {
     return (
       <PageContainer>
         <div className="mx-auto w-full max-w-2xl">
-          <p className="text-xs font-semibold uppercase tracking-wider text-neutral-400">
+          <p className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
             ClinicalGuard · rating task
           </p>
           <h1 className="mt-1 font-serif text-2xl font-semibold text-neutral-900">
@@ -214,7 +214,7 @@ export function Decompose() {
           </div>
 
           {/* Priming: legitimize notes up front so mid-task use feels normal. */}
-          <p className="mt-5 text-xs text-neutral-400">
+          <p className="mt-5 text-xs text-neutral-500">
             If anything's unclear along the way, use the note link under any screen, it helps
             me fix the tool, and you just keep going.
           </p>
@@ -239,7 +239,7 @@ export function Decompose() {
             You can still revise any answer below; your changes save the same way.
           </p>
           {inflight.size > 0 && (
-            <p className="mt-2 text-xs text-neutral-400">Saving your last answers…</p>
+            <p className="mt-2 text-xs text-neutral-500">Saving your last answers…</p>
           )}
           {failedBanner}
           {/* One optional exit prompt, once per rater (localStorage-gated so
@@ -262,7 +262,7 @@ export function Decompose() {
                   >
                     <span className="font-semibold text-brand-700">{item.id}</span>
                     <span className="flex-1 truncate text-neutral-700">{item.text}</span>
-                    <span className="shrink-0 text-xs text-neutral-400">
+                    <span className="shrink-0 text-xs text-neutral-500">
                       {d.decision === "split" ? `split · ${d.split_count}` : d.decision ? "kept whole" : "not answered"}
                     </span>
                   </button>
@@ -285,7 +285,7 @@ export function Decompose() {
   return (
     <PageContainer>
       <div className="mx-auto w-full max-w-2xl">
-        <div className="flex items-center justify-between text-xs text-neutral-400">
+        <div className="flex items-center justify-between text-xs text-neutral-500">
           <span className="font-semibold uppercase tracking-wider">Item {step + 1} of {total}</span>
           <span>{answered} saved · you can revise earlier answers anytime</span>
         </div>
@@ -298,7 +298,7 @@ export function Decompose() {
 
         <p className="mt-6 text-xs font-semibold uppercase tracking-wider text-brand-700">{item.case_label}</p>
         <div className="mt-2 rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm leading-relaxed text-neutral-600">
-          <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-neutral-400">
+          <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-neutral-500">
             {item.case_label.startsWith("Case F") ? "Note" : "Clinical query"}
           </span>
           {item.clinical_query}
@@ -307,7 +307,7 @@ export function Decompose() {
         <div className="mt-4 rounded-xl border border-neutral-300 bg-white px-5 py-4">
           <p className="font-mono text-[14px] leading-relaxed text-neutral-800">
             {item.text}
-            {item.source_note && <span className="ml-2 font-sans text-sm text-neutral-400">({item.source_note})</span>}
+            {item.source_note && <span className="ml-2 font-sans text-sm text-neutral-500">({item.source_note})</span>}
           </p>
         </div>
 

@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
 export function PageContainer({ children }: { children: ReactNode }) {
-  return <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-10">{children}</div>;
+  // Beside the desktop margin, pages share the landing's inset (64 px) and align to the margin.
+  return <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-10 lg:mx-0 lg:max-w-[1120px] lg:px-16 lg:py-14">{children}</div>;
 }
 
 export function Spinner({ label = "Loading…" }: { label?: string }) {
@@ -31,7 +32,7 @@ export function Spinner({ label = "Loading…" }: { label?: string }) {
       </div>
       {slow && (
         <>
-          <p className="mt-2 text-xs text-neutral-400">
+          <p className="mt-2 text-xs text-neutral-500">
             The server is waking up from sleep. This first load can take up to a minute, subsequent pages will be fast.
           </p>
           {/* A bounded-feeling wait: eases toward 95% over ~50s (the typical
@@ -65,5 +66,28 @@ export function SectionCard({ title, children, action }: { title: string; childr
       </div>
       {children}
     </section>
+  );
+}
+
+// Numbered pages for a long list. Shows every page up to 9; beyond that the first, the last and the
+// neighbours of the current one, with gaps marked.
+export function Pager({ page, pages, onPage, label = "Pages" }: { page: number; pages: number; onPage: (p: number) => void; label?: string }) {
+  if (pages <= 1) return null;
+  const nums = pages <= 9 ? Array.from({ length: pages }, (_, i) => i + 1)
+    : [...new Set([1, page - 1, page, page + 1, pages].filter((n) => n >= 1 && n <= pages))].sort((a, b) => a - b);
+  const btn = "flex h-11 min-w-11 items-center justify-center rounded px-3 text-sm font-medium transition-colors";
+  return (
+    <nav aria-label={label} className="mt-6 flex flex-wrap items-center gap-1.5">
+      <button type="button" onClick={() => onPage(page - 1)} disabled={page === 1} className={`${btn} text-brand-700 hover:bg-neutral-200 disabled:text-neutral-400`}>← Previous</button>
+      {nums.map((n, i) => (
+        <span key={n} className="flex items-center gap-1.5">
+          {i > 0 && n - nums[i - 1] > 1 && <span className="px-1 text-neutral-500" aria-hidden="true">…</span>}
+          <button type="button" onClick={() => onPage(n)} aria-current={n === page ? "page" : undefined}
+            className={`${btn} ${n === page ? "bg-neutral-900 text-white" : "text-neutral-700 hover:bg-neutral-200"}`}>{n}</button>
+        </span>
+      ))}
+      <button type="button" onClick={() => onPage(page + 1)} disabled={page === pages} className={`${btn} text-brand-700 hover:bg-neutral-200 disabled:text-neutral-400`}>Next →</button>
+      <span className="ml-2 text-sm text-neutral-500">Page {page} of {pages}</span>
+    </nav>
   );
 }

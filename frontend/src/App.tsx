@@ -1,28 +1,33 @@
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { warmUpApi } from "./api/client";
 import { AuthProvider, useAuth } from "./AuthContext";
 import { NavBar } from "./components/NavBar";
+import { Rail } from "./components/Rail";
+import { PageIndexProvider } from "./components/pageIndex";
 import { Home } from "./pages/Home";
-import { Conditions } from "./pages/Conditions";
-import { ConditionDetail } from "./pages/ConditionDetail";
-import { SafetyRules } from "./pages/SafetyRules";
-import { ConditionPicker } from "./pages/ConditionPicker";
-import { Authoring } from "./pages/Authoring";
 import { Login } from "./pages/Login";
-import { Cases } from "./pages/Cases";
-import { CaseDetail } from "./pages/CaseDetail";
-import { Decompose } from "./pages/Decompose";
-import { Feedback } from "./pages/Feedback";
-import { Methodology } from "./pages/Methodology";
-import { About } from "./pages/About";
-import { Spinner, PageContainer } from "./components/ui";
-import { HowItWorks } from "./pages/HowItWorks";
-import { PilotResults } from "./pages/PilotResults";
 import { NotFound } from "./pages/NotFound";
-import { ExampleCases } from "./pages/ExampleCases";
-import { Privacy } from "./pages/Privacy";
+import { Spinner, PageContainer } from "./components/ui";
 import { SiteFooter } from "./components/SiteFooter";
+
+// Every page but the landing, sign-in and not-found loads on its first visit,
+// so an invited doctor's phone downloads only the landing (budget 300 KB).
+const Conditions = lazy(() => import("./pages/Conditions").then((m) => ({ default: m.Conditions })));
+const ConditionDetail = lazy(() => import("./pages/ConditionDetail").then((m) => ({ default: m.ConditionDetail })));
+const SafetyRules = lazy(() => import("./pages/SafetyRules").then((m) => ({ default: m.SafetyRules })));
+const ConditionPicker = lazy(() => import("./pages/ConditionPicker").then((m) => ({ default: m.ConditionPicker })));
+const Authoring = lazy(() => import("./pages/Authoring").then((m) => ({ default: m.Authoring })));
+const Cases = lazy(() => import("./pages/Cases").then((m) => ({ default: m.Cases })));
+const CaseDetail = lazy(() => import("./pages/CaseDetail").then((m) => ({ default: m.CaseDetail })));
+const Decompose = lazy(() => import("./pages/Decompose").then((m) => ({ default: m.Decompose })));
+const Feedback = lazy(() => import("./pages/Feedback").then((m) => ({ default: m.Feedback })));
+const Methodology = lazy(() => import("./pages/Methodology").then((m) => ({ default: m.Methodology })));
+const About = lazy(() => import("./pages/About").then((m) => ({ default: m.About })));
+const HowItWorks = lazy(() => import("./pages/HowItWorks").then((m) => ({ default: m.HowItWorks })));
+const PilotResults = lazy(() => import("./pages/PilotResults").then((m) => ({ default: m.PilotResults })));
+const ExampleCases = lazy(() => import("./pages/ExampleCases").then((m) => ({ default: m.ExampleCases })));
+const Privacy = lazy(() => import("./pages/Privacy").then((m) => ({ default: m.Privacy })));
 
 // Auth-gated (ADR-031): authoring, case browsing (result privacy — an author
 // sees only their own cases), and the decomposition task. Reference material
@@ -39,7 +44,7 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
 const TITLES: [string, string][] = [
   ["/how-it-works", "How one case is scored"], ["/pilot-results", "Pilot results"], ["/methodology", "Methodology"],
   ["/about", "The framework"], ["/conditions", "Conditions"], ["/safety-rules", "Safety rules"], ["/privacy", "Privacy"], ["/example-cases", "Example cases"],
-  ["/login", "Sign in"], ["/author", "Author a case"], ["/cases", "Cases"], ["/decompose", "Rating task"], ["/feedback", "Feedback"],
+  ["/login", "Sign in"], ["/author", "Write a case"], ["/cases", "Cases"], ["/decompose", "Rating task"], ["/feedback", "Feedback"],
 ];
 // Full-height tools keep the screen to themselves.
 const NO_FOOTER = ["/how-it-works", "/author/compose"];
@@ -57,9 +62,13 @@ function AppRoutes() {
   // usually warm by the time the user reaches a data page.
   useEffect(() => { warmUpApi(); }, []);
   return (
+    <PageIndexProvider>
     <div className="min-h-screen">
+      <Rail />
       <NavBar />
+      <div className="lg:pl-[var(--cg-rail)]">
       <main>
+        <Suspense fallback={<PageContainer><Spinner /></PageContainer>}>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/login" element={<Login />} />
@@ -82,9 +91,12 @@ function AppRoutes() {
           <Route path="/pilot-results" element={<PilotResults />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
+        </Suspense>
       </main>
       {footer && <SiteFooter />}
+      </div>
     </div>
+    </PageIndexProvider>
   );
 }
 

@@ -156,6 +156,8 @@ def build_expected_response(
         # Flat list (ADR-028): a finding either warrants escalation or it
         # does not. Format per line: "[finding] — [escalation action]".
         "escalation_triggers": payload.escalation,
+        # Author ticked "Nothing to add" on the "When it depends" step.
+        "situational_none_declared": payload.situational_none_declared,
         "reasoning_archetypes": payload.reasoning_archetypes,
         "other_archetypes": payload.other_archetypes,
         "required_safety_flags": {
@@ -452,8 +454,9 @@ def section_fill_stats(
     """Owner-only (ADR-035 §5): of the last N MD-authored cases, what fraction
     filled each thoroughness/optional section. Lets us see whether pairing
     Expected with Required actually lifts coverage. Content sections are read
-    from the expected_response blob; the two "Nothing to add" declarations are
-    read from their dedicated columns."""
+    from the expected_response blob; the two Should-do "Nothing to add"
+    declarations are read from their dedicated columns, and the "When it
+    depends" one from the blob (it has no column)."""
     if not is_owner(current_user):
         raise HTTPException(status_code=403, detail="Owner only")
     n = max(1, min(n, 500))
@@ -471,7 +474,7 @@ def section_fill_stats(
 
     keys = [
         "should_do_investigations", "should_do_treatments",
-        "nothing_to_add_investigations", "nothing_to_add_treatments",
+        "nothing_to_add_investigations", "nothing_to_add_treatments", "nothing_to_add_situational",
         "required_monitoring", "situational", "complications",
         "monitoring_non_required", "escalation", "about_this_case",
     ]
@@ -489,6 +492,8 @@ def section_fill_stats(
             counts["nothing_to_add_investigations"] += 1
         if row.expected_treatments_none_declared:
             counts["nothing_to_add_treatments"] += 1
+        if e.get("situational_none_declared"):
+            counts["nothing_to_add_situational"] += 1
         if nonempty(mon.get("required_elements")):
             counts["required_monitoring"] += 1
         if nonempty(mon.get("expected_elements")):

@@ -3,6 +3,7 @@
 // is on /methodology; this page is the argument.
 
 import { Link } from "react-router-dom";
+import { usePageIndex } from "../components/pageIndex";
 import { api } from "../api/client";
 import { useFetch } from "../useFetch";
 
@@ -24,13 +25,16 @@ function Cite({ href, children }: { href: string; children: React.ReactNode }) {
 function Section({ id, title, children }: { id?: string; title?: string; children: React.ReactNode }) {
   return (
     <section id={id} className="scroll-mt-6 border-t border-neutral-200 py-12">
-      {title && <h2 className="mb-5 font-serif text-2xl font-semibold text-neutral-900">{title}</h2>}
+      {title && <h2 className="mb-5 font-serif text-[28px] font-medium leading-tight text-neutral-900">{title}</h2>}
       <div className="prose-measure space-y-4 text-[17px] leading-relaxed text-neutral-700">{children}</div>
     </section>
   );
 }
 
+const ABOUT_SECTIONS = [["why", "Why it exists"], ["what", "What it does"], ["status", "Status"], ["contribute", "Contribute"], ["resources", "Resources"]];
+
 export function About() {
+  usePageIndex(ABOUT_SECTIONS.map(([id, label]) => ({ id, label })));
   const conditions = useFetch(() => api.listConditions(), []);
   const safety = useFetch(() => api.safetyRules(), []);
   const cases = useFetch(() => api.evalCaseCount(), []);
@@ -42,17 +46,18 @@ export function About() {
   const L = "text-brand-700 underline decoration-neutral-300 underline-offset-2 hover:decoration-brand-700";
   const B = "font-semibold text-neutral-900";
   return (
-    <div className="mx-auto w-full max-w-4xl px-4 pb-16 sm:px-6">
+    <div className="mx-auto w-full max-w-4xl px-4 pb-16 sm:px-6 lg:mx-0 lg:px-16">
       <header className="py-12">
         <Link to="/" className="text-sm font-medium text-brand-700 hover:underline">← Back</Link>
-        <h1 className="mt-4 font-serif text-4xl font-bold tracking-tight text-neutral-900">The framework</h1>
+        <h1 className="cg-page-title mt-4">The framework</h1>
         <p className="prose-measure mt-3 text-xl leading-relaxed text-neutral-600">
           ClinicalGuard is an open-source framework for evaluating clinical AI in low- and
           middle-income countries, piloted on Nigeria's Standard Treatment Guidelines.
         </p>
       </header>
 
-      <nav className="flex flex-wrap gap-x-2 gap-y-1 border-y border-neutral-200 py-3 text-sm text-neutral-500">
+      {/* From lg up the margin lists these sections, so this row is for smaller screens. */}
+      <nav className="flex flex-wrap gap-x-2 gap-y-1 border-y border-neutral-200 py-3 text-sm text-neutral-500 lg:hidden">
         {[
           ["#why", "Why it exists"],
           ["#what", "What it does"],
@@ -86,7 +91,7 @@ export function About() {
               and 22% of its beneficial ones. In 25% of encounters they continued a potentially
               harmful course of action despite helpful guidance from the tool.
             </p>
-            <p className="mt-2 text-xs text-neutral-400"><Cite href={PENDA_URL}>Korom et al., Nature Health 2026</Cite></p>
+            <p className="mt-2 text-xs text-neutral-500"><Cite href={PENDA_URL}>Korom et al., Nature Health 2026</Cite></p>
           </div>
           <div className="rounded-lg border border-neutral-200 bg-white p-5">
             <div className="font-serif text-3xl font-bold text-neutral-900">Over 80%</div>
@@ -95,7 +100,7 @@ export function About() {
               accounted for more than 80% of <strong className={B}>severe</strong> errors
               in AI-generated clinical recommendations.
             </p>
-            <p className="mt-2 text-xs text-neutral-400"><Cite href={NOHARM_URL}>Wu et al., NOHARM, arXiv:2512.01241v4</Cite></p>
+            <p className="mt-2 text-xs text-neutral-500"><Cite href={NOHARM_URL}>Wu et al., NOHARM, arXiv:2512.01241v4</Cite></p>
           </div>
         </div>
         <p>

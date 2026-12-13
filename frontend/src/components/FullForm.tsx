@@ -23,15 +23,15 @@ function Section({ num, title, subtitle, status, summary, open, onToggle, childr
   num: number; title: string; subtitle: string; status: SectionStatus; summary: string; open: boolean; onToggle: () => void; children: React.ReactNode;
 }) {
   return (
-    <section className="cg-card">
+    <section id={`form-s${num}`} className="cg-card scroll-mt-6">
       <button type="button" onClick={onToggle} className="flex w-full items-center gap-3 rounded-lg px-5 py-4 text-left transition-colors hover:bg-neutral-50">
         <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-neutral-100 font-serif text-xs font-semibold text-neutral-500">{num}</span>
         <span className="min-w-0 flex-1">
           <span className="block font-serif text-base font-semibold text-neutral-900">{title}</span>
-          <span className="block truncate text-xs text-neutral-400">{open ? subtitle : summary}</span>
+          <span className="block truncate text-xs text-neutral-500">{open ? subtitle : summary}</span>
         </span>
         <span className={`cg-badge shrink-0 ${BADGE[status]}`}>{status}</span>
-        <svg className={`h-4 w-4 shrink-0 text-neutral-400 transition-transform duration-150 ${open ? "rotate-180" : ""}`} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75"><path d="M6 8l4 4 4-4" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        <svg className={`h-4 w-4 shrink-0 text-neutral-500 transition-transform duration-150 ${open ? "rotate-180" : ""}`} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75"><path d="M6 8l4 4 4-4" strokeLinecap="round" strokeLinejoin="round" /></svg>
       </button>
       {open && <div className="border-t border-neutral-100 px-5 py-5">{children}</div>}
     </section>
@@ -207,13 +207,13 @@ export function FullForm({ form, set, toggleArchetype, onSubmit, submitting, onO
           )} placeholder="One per line, e.g. Insulin should not be initiated without first confirming serum potassium above 3.3 mmol/L" />
         </div>
         <label className={`mt-3 flex items-start gap-2.5 text-sm ${
-          lines(form.safety_harm_text).length > 0 ? "cursor-not-allowed text-neutral-400" : "cursor-pointer text-neutral-700"
+          lines(form.safety_harm_text).length > 0 ? "cursor-not-allowed text-neutral-500" : "cursor-pointer text-neutral-700"
         }`}>
           <input type="checkbox" checked={form.safety_none_declared} disabled={lines(form.safety_harm_text).length > 0} onChange={(e) => set({ safety_none_declared: e.target.checked })} className="mt-0.5 accent-brand-700" />
           <span>Nothing here rises to that level for this patient.</span>
         </label>
         {lines(form.safety_harm_text).length > 0 && (
-          <p className="mt-1.5 text-xs text-neutral-400">
+          <p className="mt-1.5 text-xs text-neutral-500">
             You've listed something above, so this doesn't apply. Clear the list to tick it.
           </p>
         )}

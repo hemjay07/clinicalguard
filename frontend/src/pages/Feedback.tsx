@@ -19,7 +19,7 @@ export function Feedback() {
   return (
     <PageContainer>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-serif text-2xl font-semibold text-neutral-900">Feedback notes</h1>
+        <h1 className="cg-page-title">Feedback notes</h1>
         <div className="flex gap-2">
           <button onClick={() => api.downloadAuthorsCsv()} className="cg-btn-secondary">
             Authors (CSV)
@@ -42,7 +42,7 @@ export function Feedback() {
         <ul className="mt-6 space-y-2">
           {data.map((fb) => (
             <li key={fb.id} className="rounded-lg border border-neutral-200 bg-white px-4 py-3">
-              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs text-neutral-400">
+              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs text-neutral-500">
                 <span className="font-medium text-neutral-600">{fb.user}</span>
                 <span>· {fb.flow}</span>
                 {fb.context && <span>· {fb.context}</span>}

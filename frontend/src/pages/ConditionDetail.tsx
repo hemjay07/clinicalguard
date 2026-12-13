@@ -5,7 +5,7 @@ import { useFetch } from "../useFetch";
 import { PageContainer, Spinner, ErrorBox, SectionCard } from "../components/ui";
 
 function List({ items }: { items: string[] }) {
-  if (items.length === 0) return <p className="text-sm text-slate-400">None recorded.</p>;
+  if (items.length === 0) return <p className="text-sm text-slate-500">None recorded.</p>;
   return (
     <ul className="list-disc space-y-1 pl-5 text-sm text-slate-700">
       {items.map((t, i) => (
@@ -27,7 +27,7 @@ export function ConditionDetail() {
       {data && (
         <>
           <div className="mb-2 flex items-center justify-between">
-            <h1 className="text-2xl font-semibold text-neutral-900">{data.name}</h1>
+            <h1 className="cg-page-title">{data.name}</h1>
             <Link
               to={`/author/compose?conditions=${encodeConditions([{ condition_id: data.id, subtype: null }])}`}
               className="cg-btn-primary"
@@ -63,7 +63,7 @@ export function ConditionDetail() {
             </SectionCard>
             <SectionCard title={`Safety rules (${data.counts.safety_rules})`}>
               {data.safety_rules.length === 0 ? (
-                <p className="text-sm text-slate-400">None recorded.</p>
+                <p className="text-sm text-slate-500">None recorded.</p>
               ) : (
                 <ul className="space-y-2">
                   {data.safety_rules.map((r) => (

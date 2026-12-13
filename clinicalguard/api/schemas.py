@@ -91,6 +91,10 @@ class EvalCaseCreate(BaseModel):
     complications: list[str] = Field(default_factory=list)
     monitoring: Monitoring = Field(default_factory=Monitoring)
     escalation: list[str] = Field(default_factory=list)
+    # "Nothing to add" on the guided flow's "When it depends" step (situational
+    # investigations and treatments, and escalation). Kept distinct from empty
+    # lists, like expected_none_declared. Stored in expected_response only.
+    situational_none_declared: bool = False
     safety: SafetyFlags = Field(default_factory=SafetyFlags)
     # Reasoning-pattern archetypes the case exercises (descriptive metadata, not
     # prescriptive). Canonical snake_case enums plus free-form "other" entries.

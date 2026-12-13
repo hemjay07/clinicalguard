@@ -23,7 +23,9 @@ import {
   normaliseForm, requiredIssues,
 } from "../caseForm";
 import type { FormState, ValidationIssue } from "../caseForm";
-import { screenById, FLOW_STEPS, isValidFlowParam, stepIndexForScreen, groupScreens } from "../flow";
+import { screenById, FLOW_STEPS, isValidFlowParam, stepIndexForScreen, groupScreens, bundleScreens, PHASES, phaseSteps, stepFilled, stepTitle } from "../flow";
+import { usePageIndex } from "../components/pageIndex";
+import type { IndexItem } from "../components/pageIndex";
 import type { SourceMaterial, ConditionRef, EvalCaseDetail } from "../types";
 import { CADRES } from "../types";
 import { getAuthorView, setAuthorView, subscribeAuthorView } from "../authorView";
@@ -69,6 +71,9 @@ function StartOverlay({ needsCadre, onStart }: {
           <li className="flex gap-2.5"><span className="text-brand-600">•</span>You'll write a clinical question, then mark what a correct answer must include. One question per screen.</li>
           <li className="flex gap-2.5"><span className="text-brand-600">•</span>Move around freely. Everything saves as you go, so you can stop and come back.</li>
           <li className="flex gap-2.5"><span className="text-brand-600">•</span>Stuck? Use the note link under any screen and keep going.</li>
+          {/* Phones only: long answers are slow to thumb-type, and every phone
+              keyboard has a microphone key. */}
+          <li className="flex gap-2.5 sm:hidden"><span className="text-brand-600">•</span>You can speak instead of typing: tap the microphone on your keyboard.</li>
         </ul>
 
         {needsCadre && (
@@ -98,12 +103,12 @@ function StartOverlay({ needsCadre, onStart }: {
           <button
             onClick={() => start("form")}
             disabled={!ready || busy}
-            className="text-xs font-medium text-neutral-400 transition-colors hover:text-neutral-600 disabled:opacity-40"
+            className="text-xs font-medium text-neutral-500 transition-colors hover:text-neutral-600 disabled:opacity-40"
           >
             Prefer the full form?
           </button>
           <button onClick={() => start("guided")} disabled={!ready || busy} className="cg-btn-primary px-6 disabled:opacity-50">
-            {busy ? "Saving…" : "Start authoring"}
+            {busy ? "Saving…" : ready ? "Start authoring" : "Choose your cadre to start"}
           </button>
         </div>
       </div>
@@ -380,17 +385,33 @@ export function Authoring() {
   // form) plus which case, so repeated confusions map back to a screen/field.
   const currentScreen = screenById(screenId);
   const currentStep = FLOW_STEPS[stepIndexForScreen(screenId)];
-  const crumb = currentScreen?.crumb ?? (currentStep?.kind === "enrichment" ? "More detail" : "?");
+  const crumb = currentScreen?.crumb
+    ?? (currentStep?.kind === "bundle" ? currentStep.bundle.crumb : currentStep?.kind === "enrichment" ? "More detail" : "?");
   const noteContext =
     (isEdit ? `edit case ${editCaseId} · ` : "") +
     (view === "guided" ? `screen ${screenId} (${crumb})` : "full form");
+
+  // On desktop the margin carries the case outline: the three phases, and the current phase's steps with
+  // whether each is answered; any step is one click away. The full form lists its three sections instead.
+  // goTo writes ?screen= with a functional update, so a closure from an earlier render still jumps correctly.
+  const outline = useMemo<IndexItem[]>(() => {
+    if (view !== "guided") return PHASES.map((p) => ({ id: `form-s${p.n}`, label: p.title }));
+    return PHASES.flatMap((p) => {
+      const steps = phaseSteps(p.n);
+      const head: IndexItem = { id: `phase-${p.n}`, label: p.title, onSelect: () => goTo(steps[0].id), current: p.n === currentStep.phase };
+      if (p.n !== currentStep.phase) return [head];
+      return [head, ...steps.map((st): IndexItem => ({ id: st.id, label: stepTitle(st), level: 1, filled: stepFilled(st, form), onSelect: () => goTo(st.id) }))];
+    });
+  }, [view, currentStep, form]); // eslint-disable-line react-hooks/exhaustive-deps
+  usePageIndex(outline, view === "guided" ? currentStep.id : null);
 
   // Which guideline section the panel should be showing. A grouped step takes
   // the mapping of the first question inside it.
   const panelKind = view !== "guided"
     ? null
     : currentScreen?.kind
-      ?? (currentStep?.kind === "enrichment" ? groupScreens(currentStep.groups[0])[0]?.kind ?? null : null);
+      ?? (currentStep?.kind === "enrichment" ? groupScreens(currentStep.groups[0])[0]?.kind ?? null
+        : currentStep?.kind === "bundle" ? bundleScreens(currentStep.bundle)[0]?.kind ?? null : null);
   const openSections = useMemo(() => sourceSectionsFor(panelKind), [panelKind]);
 
   // The required answers, live — so the full form shows what is still needed
@@ -473,7 +494,7 @@ export function Authoring() {
   const sourceArea = (
     <div className="flex h-full flex-col">
       {/* Sidebar mode switch: NSTG source material vs live case preview. */}
-      <div className="flex gap-1 border-b border-neutral-200 bg-neutral-50 p-1.5">
+      <div className="flex gap-1 border-b border-neutral-300 bg-neutral-100 p-1.5">
         {([["source", "NSTG guideline"], ["preview", "Case preview"]] as const).map(([key, label]) => (
           <button key={key} onClick={() => setSidebarTab(key)}
             className={`flex-1 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
@@ -521,16 +542,16 @@ export function Authoring() {
   // Room for the fixed phone navigation bar, so the note link below the card
   // stays reachable and nothing sits under the primary action.
   return (
-    <div className="relative mx-auto flex w-full max-w-7xl gap-5 px-6 py-6 pb-28 lg:pb-6">
+    <div className="relative mx-auto flex w-full max-w-7xl gap-6 px-4 py-5 pb-28 sm:px-6 lg:mx-0 lg:px-10 lg:py-8 lg:pb-8">
       <div className={showPanel ? "w-full lg:w-[60%]" : "mx-auto w-full max-w-3xl"}>
         {/* Sticky header bar */}
-        <div className="sticky top-0 z-20 mb-4 flex items-center justify-between gap-3 rounded-lg border border-neutral-200 bg-neutral-50/90 px-4 py-2.5 backdrop-blur">
+        <div className="sticky top-0 z-20 mb-5 flex items-center justify-between gap-3 border-b border-neutral-300 bg-neutral-100/95 px-1 py-3 backdrop-blur">
           <div className="min-w-0">
-            <h1 className="truncate font-serif text-base font-semibold text-neutral-900">{names.length ? names.join(", ") : "Loading…"}</h1>
+            <h1 className="truncate font-serif text-lg font-medium text-neutral-900 lg:text-xl">{names.length ? names.join(", ") : "Loading…"}</h1>
             {/* The one line under the title is the draft state (with its only
                 escape hatch), not the user's own name — they know who they are. */}
             {loadedDraftAt && (
-              <p className="truncate text-xs text-neutral-400">
+              <p className="truncate text-xs text-neutral-500">
                 Resumed draft from {fmtTime(loadedDraftAt)}{" · "}
                 <button onClick={discardDraft} className="underline underline-offset-2 hover:text-neutral-600">
                   discard and start fresh
@@ -602,7 +623,7 @@ export function Authoring() {
       </div>
 
       {showPanel && (
-        <aside className="sticky top-6 hidden h-[calc(100vh-3rem)] w-[40%] overflow-hidden rounded-lg border border-neutral-200 bg-white lg:block">
+        <aside className="sticky top-8 hidden h-[calc(100vh-4rem)] w-[40%] overflow-hidden rounded border border-neutral-300 bg-white shadow-[0_40px_80px_-56px_rgba(60,45,20,.5)] lg:block">
           {sourceArea}
         </aside>
       )}

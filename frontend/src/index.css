@@ -5,7 +5,13 @@
 /* ============================================================================
    ClinicalGuard design system
    - Type scale (6 steps, no ad-hoc px): xs(12) · sm(14) · base(16) · lg(18) ·
-     2xl(24) · 4xl(36). Serif (IBM Plex Serif) for headings, Sans for body.
+     2xl(24) · 4xl(36). Serif (Newsreader) for headings, IBM Plex Sans for body, Plex Mono for labels.
+   - Colour: brand green on warm paper; verdict colours met / missed / flag
+     (signal-* in Tailwind, --cg-* here), each AA on paper and white. Grey text
+     is neutral-500 or darker (AA). The dark version (--cg-d-*) is for the
+     walkthrough and the share cards.
+   - Widths: max-w-read (48rem) for reading and task pages, max-w-page (72rem)
+     for wide pages and the header.
    - Weight discipline: body normal, labels medium, headings semibold. No bold
      except the hero display.
    - Hierarchy via size + color + space, not weight.
@@ -15,6 +21,27 @@
 
 :root {
   color-scheme: light;
+  /* Colour, light version (mirrors tailwind.config.js). */
+  /* Direction A, the marked sheet (design/TOKENS.css): warm paper ground, a lighter sheet for cards.
+     ink-3 is #6B655B, not the prototype's #7A7468, so small text keeps 5.0:1 on the paper. */
+  --cg-paper: #F3EFE6; --cg-surface: #FBF9F4; --cg-ink: #1A1A1A; --cg-ink-2: #4A463F; --cg-ink-3: #6B655B;
+  --cg-line: #DCD4C4; --cg-brand: #1F4D3F; --cg-rail: 13.25rem;
+  --cg-met: #1F6B4A; --cg-missed: #A2321F; --cg-flag: #7C6228;
+  /* Colour, dark version: the walkthrough and the share cards. */
+  --cg-d-bg: #0D1813; --cg-d-panel: #15221C; --cg-d-panel-2: #1C2B24; --cg-d-line: #2A3A33;
+  --cg-d-text: #E8EEEA; --cg-d-dim: #93A69B; --cg-d-paper: #FFFDF8; --cg-d-soft: #5B655E;
+  --cg-d-met: #7FD3A8; --cg-d-flag: #E6B450; --cg-d-missed: #E07A6A;
+  /* Motion: one ease for entrances, one for moves; two durations. */
+  --cg-ease-out: cubic-bezier(.2, .7, .2, 1); --cg-ease-move: cubic-bezier(.65, 0, .35, 1);
+  --cg-fast: 150ms; --cg-slow: 240ms;
+}
+
+/* Reduced motion: entrances and transitions become instant. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important; animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important; scroll-behavior: auto !important;
+  }
 }
 
 html {
@@ -23,14 +50,14 @@ html {
 
 @layer base {
   body {
-    @apply bg-neutral-50 font-sans text-[15px] leading-relaxed text-neutral-800 antialiased;
+    @apply bg-neutral-100 font-sans text-[15px] leading-relaxed text-neutral-800 antialiased;
   }
   h1, h2, h3 {
     @apply font-serif text-neutral-900;
   }
   /* One consistent, visible keyboard-focus treatment for everything. */
   :focus-visible {
-    @apply outline-none ring-2 ring-brand-600/40 ring-offset-1 ring-offset-neutral-50;
+    @apply outline-none ring-2 ring-brand-600/40 ring-offset-1 ring-offset-neutral-100;
   }
 }
 
@@ -49,9 +76,9 @@ html {
 
   /* Labels & supporting text */
   .cg-label { @apply mb-1 block text-sm font-medium text-neutral-700; }
-  .cg-help { @apply text-xs leading-relaxed text-neutral-400; }
+  .cg-help { @apply text-xs leading-relaxed text-neutral-500; }
   /* Group/eyebrow label — restrained, NOT shouty, never inherited into modals. */
-  .cg-eyebrow { @apply text-xs font-medium tracking-wide text-neutral-400; text-transform: none; }
+  .cg-eyebrow { @apply text-xs font-medium tracking-wide text-neutral-500; text-transform: none; }
 
   /* Buttons — press + hover + focus feedback. */
   .cg-btn {
@@ -71,6 +98,60 @@ html {
   .cg-link { @apply font-medium text-brand-700 underline decoration-neutral-300 underline-offset-2 transition-colors hover:decoration-brand-700; }
 }
 
+/* The checklist row (components/ChecklistRow.tsx): one drawing for a case's
+   items everywhere. Written: an empty ring. Met: a filled green mark. Missed:
+   a filled red mark, the text in red, and its note. */
+.cg-row { display: grid; grid-template-columns: 1rem minmax(0, 1fr); align-items: start; gap: .75rem; padding: .55rem 0; border-top: 1px solid var(--cg-line); }
+.cg-row:first-child { border-top: 0; }
+.cg-row-mark { width: 1rem; height: 1rem; margin-top: .2rem; border-radius: 999px; border: 1.5px solid #9C9588; transition: background-color var(--cg-slow) var(--cg-ease-out), border-color var(--cg-slow) var(--cg-ease-out), border-width var(--cg-slow) var(--cg-ease-out); }
+.cg-row-met .cg-row-mark { background: var(--cg-met); border-color: var(--cg-met); }
+.cg-row-missed .cg-row-mark { border: 3.5px solid var(--cg-missed); }
+.cg-row-text { font-size: 15px; line-height: 1.45; color: var(--cg-ink); transition: color var(--cg-fast) var(--cg-ease-out); }
+.cg-row-missed .cg-row-text { color: var(--cg-missed); font-weight: 600; }
+.cg-row-note { display: block; font: italic 500 16px/1.35 "Newsreader", Georgia, serif; color: var(--cg-missed); }
+
+@layer components {
+/* A written checklist line inside text (the review screen): the row's empty circle, then the item. */
+.cg-line { display: grid; grid-template-columns: .75rem minmax(0, 1fr); gap: .55rem; align-items: start; padding: .15rem 0; }
+.cg-line::before { content: ""; width: .7rem; height: .7rem; margin-top: .32rem; border-radius: 50%; border: 1.5px solid #9C9588; }
+
+/* Page type shared by every page (direction A); the landing adds its own in pages/landing.css. */
+.cg-page-kicker { font: 500 12px/1.5 "IBM Plex Mono", ui-monospace, monospace; letter-spacing: .09em; text-transform: uppercase; color: var(--cg-ink-3); margin: 0 0 10px; }
+.cg-page-title { font: 500 32px/1.08 "Newsreader", Georgia, serif; letter-spacing: -.02em; color: var(--cg-ink); margin: 0; }
+.cg-page-lede { font-size: 16.5px; line-height: 1.6; color: var(--cg-ink-2); max-width: 62ch; margin: 12px 0 0; }
+.cg-paper-card { background: var(--cg-surface); border: 1px solid var(--cg-line); border-radius: 4px; padding: 26px 22px; box-shadow: 0 40px 80px -56px rgba(60, 45, 20, .5); }
+@media (min-width: 640px) { .cg-paper-card { padding: 34px 38px; } }
+@media (min-width: 1024px) { .cg-page-title { font-size: 42px; } }
+}
+
+/* The margin (desktop navigation, direction A). Below lg the top bar (NavBar) takes over. */
+.cg-rail { display: none; }
+@media (min-width: 1024px) {
+  .cg-rail { position: fixed; inset: 0 auto 0 0; z-index: 40; width: var(--cg-rail); display: flex; flex-direction: column; gap: 24px;
+    padding: 26px 20px 20px; background: var(--cg-paper); border-right: 1px solid var(--cg-line); overflow: hidden; }
+}
+.cg-rail-brand { display: flex; align-items: center; gap: 10px; font: 600 21px/1 "Newsreader", Georgia, serif; letter-spacing: -.01em; color: var(--cg-brand); text-decoration: none; }
+.cg-rail-index { list-style: none; margin: 0; padding: 0; }
+.cg-rail-index a, .cg-rail-index button { display: grid; grid-template-columns: 28px 1fr; width: 100%; padding: 8px 0; background: none; border: 0; border-top: 1px solid transparent; text-align: left; cursor: pointer; font: 400 14.5px/1.35 "IBM Plex Sans", system-ui, sans-serif; color: var(--cg-ink-3); text-decoration: none; }
+.cg-rail-index a span, .cg-rail-index button span:not(.sr-only) { font: 500 11.5px/1.6 "IBM Plex Mono", ui-monospace, monospace; }
+.cg-rail-index a:hover, .cg-rail-index button:hover { color: var(--cg-ink); }
+.cg-rail-index .is-on { color: var(--cg-ink); border-top-color: var(--cg-ink); }
+.cg-rail-index .is-sub { grid-template-columns: 18px 1fr; padding: 5px 0 5px 28px; font-size: 13.5px; border-top: 0; }
+.cg-rail-index .is-sub.is-on { color: var(--cg-ink); font-weight: 600; }
+.cg-rail-dot { width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; border: 1.5px solid #9C9588; }
+.cg-rail-dot.is-filled { background: var(--cg-brand); border-color: var(--cg-brand); }
+.cg-rail-links { display: flex; flex-direction: column; gap: 1px; border-top: 1px solid var(--cg-line); padding-top: 14px; }
+.cg-rail-link { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 6px 0; background: none; border: 0; text-align: left;
+  font: 500 14.5px/1.35 "IBM Plex Sans", system-ui, sans-serif; color: var(--cg-ink-2); text-decoration: none; cursor: pointer; }
+.cg-rail-link:hover, .cg-rail-link.is-on { color: var(--cg-ink); }
+.cg-rail-link.is-on { text-decoration: underline; text-decoration-color: var(--cg-brand); text-underline-offset: 4px; }
+.cg-rail-sub { display: flex; flex-direction: column; padding: 2px 0 6px 12px; border-left: 1px solid var(--cg-line); margin-left: 2px; }
+.cg-rail-sub .cg-rail-link { font-size: 14px; font-weight: 400; padding: 5px 0; }
+.cg-rail-scroll { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 24px; margin: 0 -8px; padding: 0 8px; }
+.cg-rail-foot { flex-shrink: 0; display: flex; flex-direction: column; gap: 10px; font-size: 14px; border-top: 1px solid var(--cg-line); padding-top: 14px; }
+.cg-rail-account { display: flex; flex-direction: column; border-top: 1px solid var(--cg-line); padding-top: 10px; }
+.cg-rail-name { font: 500 12px "IBM Plex Mono", ui-monospace, monospace; color: var(--cg-ink-3); padding-bottom: 2px; }
+
 /* Reading-measure helper for long-form prose (landing, methodology). */
 .prose-measure { max-width: 68ch; }
 
@@ -82,8 +163,8 @@ html {
 .cg-screen-enter { animation: cg-fade-up 200ms ease-out; }
 
 /* ---------- /how-it-works: one case, twelve scenes ---------- */
-.ex, .ex-vars { --bg:#0D1813; --panel:#15221C; --panel2:#1C2B24; --line:#2A3A33; --ink:#17201B; --paper:#FFFDF8; --soft:#5B655E; --text:#E8EEEA; --dim:#93A69B;
-  --mint:#7FD3A8; --gold:#E6B450; --red:#E07A6A; --amber:#FBEFD2;
+.ex, .ex-vars { --bg:var(--cg-d-bg); --panel:var(--cg-d-panel); --panel2:var(--cg-d-panel-2); --line:var(--cg-d-line); --ink:#17201B; --paper:var(--cg-d-paper); --soft:var(--cg-d-soft); --text:var(--cg-d-text); --dim:var(--cg-d-dim);
+  --mint:var(--cg-d-met); --gold:var(--cg-d-flag); --red:var(--cg-d-missed); --amber:#FBEFD2;
   position:relative; height:calc(100dvh - var(--nav-h,64px)); display:grid; grid-template-rows:auto 1fr auto auto; overflow:hidden; color:var(--text);
   background:radial-gradient(1200px 700px at 50% 40%,#173027 0,var(--bg) 70%); }
 .ex::before { content:""; position:absolute; inset:0; background-image:radial-gradient(rgba(255,255,255,.06) 1.2px,transparent 1.3px); background-size:40px 40px; pointer-events:none; }
@@ -292,7 +373,7 @@ html {
 .ph-doc-body::after { content:""; position:absolute; left:0; right:0; bottom:0; height:60px; background:linear-gradient(transparent,var(--paper)); }
 .ph-flag { font-size:13px; color:var(--gold); }
 .ph-judge-hd { display:flex; justify-content:space-between; align-items:start; gap:8px; } .ph-verdict { font-size:13px; font-weight:700; padding:2px 10px; border-radius:999px; white-space:nowrap; } .ph-verdict.y { background:#DDF2E6; color:#1F5C3F; } .ph-verdict.n { background:#FBE5DF; color:#8E2C1C; }
-.ph-item { font-size:18px; line-height:1.35; font-weight:600; margin:4px 0 12px; } .ph-item em { display:block; font-family:Inter,sans-serif; font-style:normal; font-size:12px; color:#8A5A00; margin-top:4px; }
+.ph-item { font-size:18px; line-height:1.35; font-weight:600; margin:4px 0 12px; } .ph-item em { display:block; font-style:normal; font-size:12px; color:#8A5A00; margin-top:4px; }
 .ph-quote { background:#EEF6F1; border-left:3px solid #2F6B4E; padding:10px 12px; border-radius:6px; font-size:14px; line-height:1.45; min-height:64px; max-height:30dvh; overflow:hidden; } .ph-quote span { color:var(--soft); }
 .ph-judge-nav { display:flex; justify-content:space-between; align-items:center; margin-top:12px; } .ph-judge-nav button { width:46px; height:46px; border-radius:50%; background:#EDE9DF; color:var(--ink); font-size:18px; }
 .ph-yn { font-style:normal; font-weight:700; flex:none; width:18px; } .ph-yn.y { color:var(--mint); } .ph-yn.n { color:var(--red); }

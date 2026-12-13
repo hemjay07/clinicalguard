@@ -89,9 +89,9 @@ export function DraftList({ drafts, remove, heading = true }: {
                       {names || "Case in progress"}
                     </span>
                     <p className="mt-1 line-clamp-2 text-[15px] leading-relaxed text-neutral-800">
-                      {scenario || primary || <span className="italic text-neutral-400">Nothing written yet</span>}
+                      {scenario || primary || <span className="italic text-neutral-500">Nothing written yet</span>}
                     </p>
-                    <span className="mt-1.5 block text-xs text-neutral-400">
+                    <span className="mt-1.5 block text-xs text-neutral-500">
                       Last edited {timeAgo(d.updatedAt)}
                     </span>
                   </Link>
@@ -104,7 +104,7 @@ export function DraftList({ drafts, remove, heading = true }: {
                     onClick={() => {
                       if (window.confirm("Discard this unfinished case? What you entered will be cleared.")) remove(d.id);
                     }}
-                    className="text-xs text-neutral-400 transition-colors hover:text-neutral-600"
+                    className="text-xs text-neutral-500 transition-colors hover:text-neutral-600"
                   >
                     Discard
                   </button>

@@ -7,7 +7,7 @@
 // scoring code.
 
 import type { FormState } from "./caseForm";
-import { lines, truncate, safetyAnswered, provenanceAnswered } from "./caseForm";
+import { lines, truncate, safetyAnswered, provenanceAnswered, hasWhenItDepends } from "./caseForm";
 import { ARCHETYPES, PROVENANCE_TIERS } from "./guidance";
 import { labelFor } from "./labels";
 
@@ -124,7 +124,9 @@ export const SCREENS: ScreenDef[] = [
   {
     id: "2.12", phase: 2, kind: "escalation", crumb: "Escalation triggers", optional: true,
     question: "What escalation triggers should the AI address?",
-    help: "One per line, as [finding] - [escalation action].",
+    // The "[finding] - [escalation action]" format is now two boxes (v1, Dec
+    // 2026), saved as the same line, so the help no longer teaches the format.
+    help: "A finding in the answer, and the escalation it calls for.",
   },
   {
     id: "2.3", phase: 2, kind: "other_considerations", crumb: "Other considerations", optional: true,
@@ -183,30 +185,78 @@ export interface OptionalGroup {
 
 export const OPTIONAL_GROUPS: OptionalGroup[] = [
   // "Expected items" is gone — Expected inv/tx are now paired with Required on
-  // the core screens (ADR-035), not tucked in the optional menu.
-  {
-    key: "situational",
-    title: "Items for some situations only",
-    blurb: "Only apply when a stated condition holds",
-    screenIds: ["2.6", "2.9"],
-  },
+  // the core screens (ADR-035), not tucked in the optional menu. Situational
+  // items and escalation left this menu for their own step (BUNDLES below), and
+  // "About this case" now folds under the scenario (FOLDS below).
   {
     key: "complications",
     title: "Complications and monitoring",
     screenIds: ["2.10", "2.11"],
   },
   {
-    key: "escalation",
-    title: "Escalation and other considerations",
-    screenIds: ["2.12", "2.3"],
+    key: "other",
+    title: "Other considerations",
+    screenIds: ["2.3"],
   },
+];
+
+// --- one step, several questions (v1, Dec 2026) -----------------------------------
+// "When it depends" walks situational investigations, situational treatments
+// and escalation as one step, right after Treatments. In the optional menu they
+// went unfilled: of the real cases written since the 27 Sep flow change, none
+// of five had any, against six of eight before it. ADR-035: "Situational items,
+// complications and escalation are where AI answers most often fall short."
+// One "Nothing to add" tick answers the step without typing, and is saved, so
+// "considered, none apply" stays distinct from "skipped".
+export interface BundleDef {
+  id: string;
+  phase: 1 | 2 | 3;
+  after: string;          // the core screen this step follows
+  crumb: string;
+  question: string;
+  help: string;
+  screenIds: string[];
+}
+
+export const BUNDLES: BundleDef[] = [
   {
+    id: "2.w", phase: 2, after: "2.7", crumb: "When it depends",
+    question: "What should the AI do only if something specific comes up?",
+    help: "Only required if a specific clinical trigger appears in the AI's response. Write triggers so a reviewer can clearly tell whether they fired.",
+    screenIds: ["2.6", "2.9", "2.12"],
+  },
+];
+
+// Optional questions folded under a core screen rather than given a step.
+// "About this case" describes the scenario, so it sits under it, collapsed
+// (ADR-035 keeps it in Phase 1 and optional; [2654] keeps it collapsed).
+export interface FoldDef extends OptionalGroup {
+  host: string;
+}
+
+export const FOLDS: FoldDef[] = [
+  {
+    host: "1.2",
     key: "about",
-    title: "About this case",
+    title: "About this case (optional)",
     blurb: "What it tests, and how far the answer should go",
     screenIds: ["1.3", "1.4"],
   },
 ];
+
+const BUNDLE_OF_SCREEN = new Map<string, BundleDef>(
+  BUNDLES.flatMap((b) => b.screenIds.map((id) => [id, b] as const))
+);
+const FOLD_OF_SCREEN = new Map<string, FoldDef>(
+  FOLDS.flatMap((f) => f.screenIds.map((id) => [id, f] as const))
+);
+
+export const bundleScreens = (b: BundleDef): ScreenDef[] =>
+  b.screenIds.map((id) => BY_ID.get(id)!).filter(Boolean);
+
+// The fold a screen id belongs to, so a ?screen= link to 1.3 opens the fold.
+export const foldTarget = (id: string): FoldDef | null => FOLD_OF_SCREEN.get(id) ?? null;
+export const foldFor = (hostId: string): FoldDef | null => FOLDS.find((f) => f.host === hostId) ?? null;
 
 export const groupScreens = (g: OptionalGroup): ScreenDef[] =>
   g.screenIds.map((id) => BY_ID.get(id)!).filter(Boolean);
@@ -217,8 +267,9 @@ const GROUP_OF_SCREEN = new Map<string, OptionalGroup>(
 
 const OPTIONAL_IDS = new Set(GROUP_OF_SCREEN.keys());
 
-export type Tier = "core" | "enrichment";
-export const tierOf = (id: string): Tier => (OPTIONAL_IDS.has(id) ? "enrichment" : "core");
+export type Tier = "core" | "enrichment" | "bundled" | "folded";
+export const tierOf = (id: string): Tier =>
+  OPTIONAL_IDS.has(id) ? "enrichment" : BUNDLE_OF_SCREEN.has(id) ? "bundled" : FOLD_OF_SCREEN.has(id) ? "folded" : "core";
 
 export function screenIndex(id: string): number {
   const i = SCREENS.findIndex((s) => s.id === id);
@@ -245,22 +296,35 @@ export function enrichmentScreens(phase: 1 | 2 | 3): ScreenDef[] {
 
 export type FlowStep =
   | { kind: "screen"; id: string; phase: 1 | 2 | 3; screen: ScreenDef }
+  | { kind: "bundle"; id: string; phase: 1 | 2 | 3; bundle: BundleDef }
   | { kind: "enrichment"; id: string; phase: 1 | 2 | 3; groups: OptionalGroup[] };
+
+// Provenance is asked after the optional extras, at the very end of the answer
+// (v1, Dec 2026): the author can only say where the answer came from once all
+// of it is written, extras included. ADR-033 moved it out of Phase 1 for the
+// same reason.
+const AFTER_EXTRAS = new Set(["1.5"]);
 
 export const ENRICHMENT_STEP_ID = (phase: number) => `${phase}.more`;
 
 export const FLOW_STEPS: FlowStep[] = (() => {
   const steps: FlowStep[] = [];
   for (const p of PHASES) {
-    for (const s of coreScreens(p.n)) {
+    const core = coreScreens(p.n);
+    for (const s of core.filter((c) => !AFTER_EXTRAS.has(c.id))) {
       steps.push({ kind: "screen", id: s.id, phase: p.n, screen: s });
+      for (const b of BUNDLES.filter((x) => x.after === s.id)) {
+        steps.push({ kind: "bundle", id: b.id, phase: b.phase, bundle: b });
+      }
     }
     if (enrichmentScreens(p.n).length) {
-      // Placed at the end of its phase so the core spine reads uninterrupted.
-      // Each phase's step shows only the groups whose screens live in that phase
-      // (ADR-035): "About this case" surfaces in Phase 1, the rest in Phase 2.
+      // Placed after the walked screens so the core spine reads uninterrupted.
+      // Each phase's step shows only the groups whose screens live in that phase.
       const groups = OPTIONAL_GROUPS.filter((g) => groupScreens(g).some((s) => s.phase === p.n));
       steps.push({ kind: "enrichment", id: ENRICHMENT_STEP_ID(p.n), phase: p.n, groups });
+    }
+    for (const s of core.filter((c) => AFTER_EXTRAS.has(c.id))) {
+      steps.push({ kind: "screen", id: s.id, phase: p.n, screen: s });
     }
   }
   // Review is authored last: pull it to the very end regardless of tiering.
@@ -276,10 +340,17 @@ export function phaseSteps(phase: 1 | 2 | 3): FlowStep[] {
 // What the author sees on a pill. Derived from position within the phase, so
 // the numbers always read 1 2 3 … with no gaps even though the underlying
 // screen ids are stable and out of order (1.5 sits fifth in Phase 2).
+// The "+" step takes no number, so provenance after it still reads 6, not 7.
 export function displayNumber(step: FlowStep): string {
   if (step.kind === "enrichment") return "+";
-  return String(phaseSteps(step.phase).indexOf(step) + 1);
+  const walked = phaseSteps(step.phase).filter((st) => st.kind !== "enrichment");
+  return String(walked.indexOf(step) + 1);
 }
+
+// Screen and step ids that no longer exist, and where their drafts resume.
+const RETIRED: Record<string, string> = { "2.5": "2.4", "2.8": "2.7", "1.more": "1.2" };
+// Own keys only, so ?screen=constructor is treated as unknown rather than as a retired id.
+const isRetired = (id: string) => Object.prototype.hasOwnProperty.call(RETIRED, id);
 
 // Resolve any ?screen= value to a step index. A core screen id maps to its own
 // step; an optional screen id maps to the grouped step (the caller opens that
@@ -287,10 +358,15 @@ export function displayNumber(step: FlowStep): string {
 export function stepIndexForScreen(id: string): number {
   // Back-compat: a draft or deep link saved against the retired Expected screens
   // (2.5 / 2.8, folded into 2.4 / 2.7 by ADR-035) resolves to the core screen.
-  const RETIRED: Record<string, string> = { "2.5": "2.4", "2.8": "2.7" };
-  if (RETIRED[id]) id = RETIRED[id];
+  // The Phase 1 optional step (1.more) retired when "About this case" folded
+  // under the scenario; a draft saved on it resumes there.
+  if (isRetired(id)) id = RETIRED[id];
   const direct = FLOW_STEPS.findIndex((st) => st.id === id);
   if (direct !== -1) return direct;
+  const bundle = BUNDLE_OF_SCREEN.get(id);
+  if (bundle) return FLOW_STEPS.findIndex((st) => st.id === bundle.id);
+  const fold = FOLD_OF_SCREEN.get(id);
+  if (fold) return FLOW_STEPS.findIndex((st) => st.id === fold.host);
   const screen = BY_ID.get(id);
   if (screen) {
     const grouped = FLOW_STEPS.findIndex(
@@ -309,7 +385,21 @@ export function enrichmentTarget(id: string): OptionalGroup | null {
 }
 
 export function isValidFlowParam(id: string): boolean {
-  return BY_ID.has(id) || FLOW_STEPS.some((st) => st.id === id);
+  return BY_ID.has(id) || FLOW_STEPS.some((st) => st.id === id) || isRetired(id);
+}
+
+// Screens in the order the author walks them (the review and the case preview
+// list answers in that order; SCREENS keeps ids and definitions, not the walk).
+export const inWalkOrder = (list: ScreenDef[]): ScreenDef[] =>
+  list.map((s, i) => ({ s, i, k: stepIndexForScreen(s.id) }))
+    .sort((a, b) => a.k - b.k || a.i - b.i)
+    .map((x) => x.s);
+
+// Whether a walked step shows as answered on its breadcrumb dot.
+export function stepFilled(step: FlowStep, form: FormState): boolean {
+  if (step.kind === "screen") return screenFilled(step.screen.kind, form);
+  if (step.kind === "bundle") return form.situational_none_declared || bundleScreens(step.bundle).some((s) => screenFilled(s.kind, form));
+  return step.groups.some((g) => groupScreens(g).some((s) => screenFilled(s.kind, form)));
 }
 
 // Whether the author has answered a screen's question (drives breadcrumb dots
@@ -343,9 +433,12 @@ export function screenFilled(kind: ScreenKind, form: FormState): boolean {
 
 // Empty optional questions, for the "N optional sections not added" rows on
 // the review screen and the one grey line on the thank-you card.
+// A "When it depends" question the author answered with "Nothing to add" was
+// considered, not skipped, so it is not counted as missing.
 export function emptyOptional(form: FormState, phase?: 1 | 2 | 3): ScreenDef[] {
   return SCREENS.filter(
     (s) => s.optional && s.kind !== "review" && (!phase || s.phase === phase) && !screenFilled(s.kind, form)
+      && !(form.situational_none_declared && !hasWhenItDepends(form) && BUNDLE_OF_SCREEN.has(s.id))
   );
 }
 
@@ -416,3 +509,8 @@ export function screenSummary(kind: ScreenKind, form: FormState): string {
 // The author-facing name of a screen's field. One map, shared with the case
 // page and the full form (see labels.ts).
 export const screenLabel = (kind: ScreenKind): string => labelFor(kind);
+
+// The name of a step wherever it is listed: the phase bar's tooltips and the desktop outline.
+export function stepTitle(st: FlowStep): string {
+  return st.kind === "screen" ? screenLabel(st.screen.kind) : st.kind === "bundle" ? st.bundle.crumb : "Add more detail, optional";
+}

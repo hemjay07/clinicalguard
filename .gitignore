@@ -52,3 +52,8 @@ evaluation/decompose_report_*.json
 frontend/vite.config.js
 frontend/vite.config.d.ts
 frontend/*.tsbuildinfo
+design/shots/
+design/.dirty
+design/.proof-tries
+design/.serve.log
+design/specimen-*.png

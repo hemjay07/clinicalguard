@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { PageContainer } from "../components/ui";
+import { usePageIndex } from "../components/pageIndex";
 
 /* Method pilot, 24 Nov to 1 Dec 2026. Figures are copied from the pilot results
    files (RESULTS and RESULTS-part2); nothing on this page is computed live. */
@@ -37,16 +38,21 @@ const NEXT: { text: string; action?: { label: string; href: string } }[] = [
   { text: "Test whether changing the section weights changes how answers rank." },
 ];
 
+// Each section heading carries an anchor; the desktop margin lists them (design/REBUILD.md).
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const SECTIONS = ["What was tested", "Results", "Who wrote and who judged", "Changes to the plan", "Problems found", "What this pilot does not show", "What comes next"];
+
 function H2({ children }: { children: string }) {
-  return <h2 className="mt-10 text-lg font-semibold text-neutral-900">{children}</h2>;
+  return <h2 id={slug(children)} className="mt-14 scroll-mt-8 font-serif text-[26px] font-medium leading-tight text-neutral-900">{children}</h2>;
 }
 
 export function PilotResults() {
+  usePageIndex(SECTIONS.map((s) => ({ id: slug(s), label: s })));
   return (
     <PageContainer>
-      <p className="text-xs font-semibold uppercase tracking-widest text-brand-700">Method pilot · 24 Nov to 1 Dec 2026</p>
-      <h1 className="mt-2 text-2xl font-semibold text-neutral-900">Does the score tell a good answer from a flawed one?</h1>
-      <p className="mt-2 max-w-3xl text-slate-600">
+      <p className="cg-page-kicker">Method pilot · 24 Nov to 1 Dec 2026</p>
+      <h1 className="cg-page-title max-w-3xl">Does the score tell a good answer from a flawed one?</h1>
+      <p className="cg-page-lede max-w-3xl">
         Before using the score on anything, we tested it. We took answers with a known flaw planted in them and checked whether
         the score caught the flaw. The pass lines were written down before any run and were not
         changed afterwards. The plan around them was amended three times, listed below.
@@ -66,12 +72,12 @@ export function PilotResults() {
           <li key={c.check} className="grid gap-x-6 gap-y-2 py-4 sm:grid-cols-[minmax(0,1fr)_auto]">
             <div>
               <p className="text-slate-800">{c.check}</p>
-              <p className="mt-0.5 text-sm text-slate-500">Pass line: {c.line}{c.fail && <span className="font-medium text-red-800"> · not met</span>}</p>
+              <p className="mt-0.5 text-sm text-slate-500">Pass line: {c.line}{c.fail && <span className="font-medium text-signal-missed"> · not met</span>}</p>
               {c.n && <p className="mt-0.5 text-sm text-slate-500">{c.n}</p>}
             </div>
             <dl className="flex gap-6 text-sm sm:text-right">
-              <div><dt className="text-xs uppercase tracking-wide text-neutral-500">OpenAI answers</dt><dd className="text-base font-semibold text-neutral-900">{c.a}</dd></div>
-              <div><dt className="text-xs uppercase tracking-wide text-neutral-500">Claude answers</dt><dd className="text-base font-semibold text-neutral-900">{c.b}</dd></div>
+              <div><dt className="font-mono text-[11px] uppercase tracking-wider text-neutral-500">OpenAI answers</dt><dd className={`font-serif text-2xl font-medium ${c.fail ? "text-signal-missed" : "text-neutral-900"}`}>{c.a}</dd></div>
+              <div><dt className="font-mono text-[11px] uppercase tracking-wider text-neutral-500">Claude answers</dt><dd className="font-serif text-2xl font-medium text-neutral-900">{c.b}</dd></div>
             </dl>
           </li>
         ))}
@@ -123,7 +129,7 @@ export function PilotResults() {
       </ul>
 
       <p className="mt-8 max-w-3xl text-sm text-slate-600">
-        To add a case of your own, <Link to="/author" className="font-medium text-brand-700 hover:underline">author a case</Link>.
+        To add a case of your own, <Link to="/author" className="font-medium text-brand-700 hover:underline">write a case</Link>.
         To see the method on one case, open <Link to="/how-it-works" className="font-medium text-brand-700 hover:underline">how one case is scored</Link>.
       </p>
     </PageContainer>

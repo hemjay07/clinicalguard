@@ -3,6 +3,7 @@
 // from the saved pilot results and the scorer code (item_scorer.py); none are computed here.
 
 import { useEffect } from "react";
+import { usePageIndex } from "../components/pageIndex";
 import { Link, useLocation } from "react-router-dom";
 
 const BLOG_URL = "https://medium.com/@mujeebopabode07/the-eval-was-wrong-not-the-ai-041869fad2f7";
@@ -22,7 +23,7 @@ function In({ to, children }: { to: string; children: React.ReactNode }) {
 function Sec({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
   return (
     <section id={id} className="scroll-mt-6 border-t border-neutral-200 py-9">
-      <h2 className="mb-4 font-serif text-2xl font-semibold text-neutral-900">{title}</h2>
+      <h2 className="mb-4 font-serif text-[28px] font-medium leading-tight text-neutral-900">{title}</h2>
       <div className="space-y-4 text-[17px] leading-relaxed text-neutral-700">{children}</div>
     </section>
   );
@@ -34,14 +35,18 @@ function Formula({ children }: { children: React.ReactNode }) {
 
 const B = ({ children }: { children: React.ReactNode }) => <strong className="font-semibold text-neutral-900">{children}</strong>;
 
+const METHOD_SECTIONS = [["measured", "What is measured"], ["reference", "The reference standard"], ["judge", "The judge"], ["scores", "Scores"],
+  ["safety", "The safety check"], ["tested", "What has been tested"], ["open", "Not yet done"], ["limits", "Limits"], ["more", "Further reading"]];
+
 export function Methodology() {
+  usePageIndex(METHOD_SECTIONS.map(([id, label]) => ({ id, label })));
   const { hash } = useLocation();
   // A link such as /methodology#open should land on that section; the router does not do this itself.
   useEffect(() => { if (hash) document.getElementById(hash.slice(1))?.scrollIntoView(); }, [hash]);
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 pb-16 sm:px-6">
+    <div className="mx-auto w-full max-w-3xl px-4 pb-16 sm:px-6 lg:mx-0 lg:px-16">
       <header className="py-12">
-        <h1 className="font-serif text-4xl font-bold tracking-tight text-neutral-900">Evaluation methodology</h1>
+        <h1 className="cg-page-title">Evaluation methodology</h1>
         <p className="prose-measure mt-3 text-lg leading-relaxed text-neutral-600">
           How ClinicalGuard builds a reference standard and scores an AI answer against it.
           This page describes the method as of 1 December 2026.

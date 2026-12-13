@@ -22,7 +22,7 @@ export function SafetyRules() {
 
   return (
     <PageContainer>
-      <h1 className="text-2xl font-semibold text-neutral-900">Safety Rules</h1>
+      <h1 className="cg-page-title">Safety Rules</h1>
       <p className="mt-1 text-slate-600">
         The safety engine checks AI responses against verified rules. Each check is a gpt-4o
         call, so the same response can be judged differently on repeat runs; a fixed formula
@@ -67,7 +67,7 @@ export function SafetyRules() {
                 )}
               </div>
               <p className="mt-1.5 text-[15px] leading-relaxed text-neutral-800">{r.description}</p>
-              <p className="mt-2 text-xs text-neutral-400">{r.source}</p>
+              <p className="mt-2 text-xs text-neutral-500">{r.source}</p>
             </li>
           ))}
           {filtered.length === 0 && (

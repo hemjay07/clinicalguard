@@ -1,135 +1,254 @@
-// The clinician's landing page. One job: tell an invited physician, in one
-// read on a phone, what they personally do and why — then get them into the
-// authoring flow. Framework architecture, research citations and the roadmap
-// live on /about, one link away, for researchers arriving from outreach.
+// The landing. One job: an invited Nigerian doctor understands in ten seconds
+// what we ask (write one case, 20 to 30 minutes, with the NSTG beside them),
+// sees what that work looks like, trusts who is asking, and starts. Anyone else
+// sees in one scroll what ClinicalGuard is and what the pilot showed, with the
+// evidence one click away. Plan: design/REVAMP.md (13 Dec 2026, approved).
+// The free server is woken by the app shell (warmUpApi), not here.
 
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { api } from "../api/client";
-import { useFetch } from "../useFetch";
-
-const GITHUB_URL = "https://github.com/hemjay07/clinicalguard";
-const BLOG_URL = "https://medium.com/@mujeebopabode07/the-eval-was-wrong-not-the-ai-041869fad2f7";
+import { ChecklistRow } from "../components/ChecklistRow";
+import { MarkingDevice } from "../components/MarkingDevice";
+import { PilotField } from "../components/field/PilotField";
+import { usePageIndex } from "../components/pageIndex";
+import { CASE_708 } from "../data/case708";
+import { ITEMS } from "../data/case708Marking";
+import { FIELD_TOTAL } from "../data/pilotField";
+import "./landing.css";
 
 // Honest current estimate for one case, end to end. Update when the flow is
-// shortened — it is the number the invitation is judged against.
+// shortened: it is the number the invitation is judged against.
 const AUTHORING_TIME = "20 to 30";
 
-function Cta({ className = "" }: { className?: string }) {
+// Copied from the Pilot results page (method pilot, 24 Nov to 1 Dec 2026).
+// Four of its five checks, the unmet one included.
+const PILOT = [
+  { n: "39 of 39", what: "Left-out steps caught", detail: "A required step was left out of the answer on purpose, and the judge marked it missing. 13 cases, 3 runs each, on OpenAI and Claude answers alike.", line: "at least 90%", met: true },
+  { n: "97.7%", what: "Same verdict when judged again", detail: "Each answer was judged three times. 1,497 item verdicts on OpenAI answers. On Claude answers, 95.7% of 993.", line: "at least 95%", met: true },
+  { n: "18 of 18", what: "Broken safety rules caught", detail: "6 OpenAI answers, 3 runs each. Claude declined to write answers that break a safety rule.", line: "at least 90%", met: true },
+  { n: "13%", what: "Rules that fired on unaltered answers", detail: "7 of 54 unaltered answers. 6 of the 7 are one rule on one case.", line: "at most 10%", met: false },
+];
+// Each figure and its pass line on one 0 to 100% scale, for the bar under the number.
+const BAR: Record<string, [number, number]> = { "39 of 39": [100, 90], "97.7%": [97.7, 95], "18 of 18": [100, 90], "13%": [13, 10] };
+
+function Cta() {
   return (
-    <Link to="/author" className={`cg-btn-primary inline-flex px-6 py-3 text-base ${className}`}>
-      Author a case
+    <Link to="/author" className="cg-btn-primary inline-flex px-6 py-3 text-base">
+      Write a case
     </Link>
   );
 }
 
-export function Home() {
-  const cases = useFetch(() => api.evalCaseCount(), []);
-  const conditions = useFetch(() => api.listConditions(), []);
-  const nCases = cases.data ? String(cases.data.count) : "…";
-  const nConditions = conditions.data ? conditions.data.length : "251";
+// The page's own parts, listed in the margin on desktop.
+const INDEX = [
+  { id: "case", label: "The case" }, { id: "how", label: "How a case works" }, { id: "field", label: "Every line" },
+  { id: "pilot", label: "The pilot" }, { id: "who", label: "Who's behind it" },
+];
+const ORDER = [...ITEMS.filter((i) => i.met), ...ITEMS.filter((i) => !i.met)];
+const SHORT_GROUP: Record<string, string> = { "Investigations the AI must recommend": "Investigations", "Treatments the AI must recommend": "Treatments" };
 
+// The first-screen object: case 708's sheet, its lines marked one by one once the sheet is in view; the
+// miss lands last. Plain HTML, so the first screen stays light. Reduced motion: marked at once.
+function useLanded(ref: React.RefObject<HTMLElement>, total: number) {
+  const [shown, setShown] = useState(0);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { setShown(total); return; }
+    const el = ref.current;
+    if (!el) return;
+    let timer: number | undefined;
+    const io = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      io.disconnect();
+      let i = 0;
+      timer = window.setInterval(() => { i += 1; setShown(i); if (i >= total) window.clearInterval(timer); }, 260);
+    }, { threshold: 0.35 });
+    io.observe(el);
+    return () => { io.disconnect(); window.clearInterval(timer); };
+  }, [ref, total]);
+  return shown;
+}
+
+function HeroSheet() {
+  const ref = useRef<HTMLElement>(null);
+  const shown = useLanded(ref, ORDER.length);
+  const met = ITEMS.filter((x) => x.met).length;
+  const groups = ITEMS.reduce<{ name: string; items: typeof ITEMS }[]>((acc, x) => {
+    const last = acc[acc.length - 1];
+    if (last && last.name === x.group) last.items.push(x); else acc.push({ name: x.group, items: [x] });
+    return acc;
+  }, []);
+  const state = (x: (typeof ITEMS)[number]) => (ORDER.indexOf(x) < shown ? (x.met ? "met" : "missed") : "written");
   return (
-    <div className="mx-auto w-full max-w-2xl px-5 pb-16 sm:px-6">
-      {/* Hero */}
-      {/* No wordmark here — the sticky nav bar already carries it. */}
-      <header className="pt-10 sm:pt-14">
-        <h1 className="font-serif text-3xl font-bold leading-tight tracking-tight text-neutral-900 sm:text-4xl">
-          Help test whether medical AI is safe to trust.
-        </h1>
-        <p className="mt-5 text-[17px] leading-relaxed text-neutral-700">
-          You write a clinical question for an AI to answer, then a marking scheme (rubric) for the ideal
-          response: what a good answer must include, and what it must never get wrong. We use these
-          to test whether AI systems follow the standard of care where they'd actually be used.
-        </p>
-        <p className="mt-4 text-[17px] leading-relaxed text-neutral-700">
-          It takes about {AUTHORING_TIME} minutes, on your phone or laptop. Your progress saves as
-          you go, so you can stop and come back whenever you like. It's the clinical reasoning you
-          already do every day.
-        </p>
-        <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-3">
-          <Cta />
-          <Link to="/example-cases" className="text-base font-medium text-brand-700 underline decoration-neutral-300 underline-offset-4 hover:decoration-brand-700">See two example cases</Link>
+    <figure ref={ref} className="cg-sheet" aria-label={`Case ${CASE_708.id}, marked against ${CASE_708.answerModel}'s answer`}>
+      <p className="cg-mono">Case {CASE_708.id} · {CASE_708.condition}</p>
+      <p className="cg-sheet-q">“25-year-old male with sudden onset of fever, cough productive of purulent sputum, and breathlessness within the last three days. … BP of 70/40mmHg.”</p>
+      <p className="cg-mono cg-sheet-label">The checklist</p>
+      {groups.map((g) => (
+        <div key={g.name}>
+          <p className="cg-sheet-group">{SHORT_GROUP[g.name] ?? g.name}</p>
+          <ul>{g.items.map((x) => <ChecklistRow key={x.id} text={x.text} state={state(x)} note={state(x) === "missed" ? "Not in the answer" : undefined} />)}</ul>
         </div>
-        <p className="mt-3 text-sm text-neutral-500">
-          Take your time. One careful case is worth more than several rushed ones.
-        </p>
-      </header>
+      ))}
+      <figcaption className={`cg-sheet-foot${shown >= ORDER.length ? " is-on" : ""}`}>
+        <b>{met} of {ITEMS.length} met.</b> <a href="#case" className="cg-link">See the answer</a>
+      </figcaption>
+    </figure>
+  );
+}
 
-      {/* Why it matters */}
-      <section className="mt-12 border-t border-neutral-200 pt-9">
-        <h2 className="font-serif text-xl font-semibold text-neutral-900">Why it matters</h2>
-        <p className="mt-3 text-[17px] leading-relaxed text-neutral-700">
+function StepRows({ states }: { states: ("written" | "met" | "missed")[] }) {
+  const texts = ["Supplemental oxygen", "IV fluids", "Pulmonary Tuberculosis"];
+  return (
+    <ul className="cg-mini">
+      {states.map((s, i) => <ChecklistRow key={i} text={texts[i]} state={s} note={s === "missed" ? "Not in the answer" : undefined} />)}
+    </ul>
+  );
+}
+
+function Hero() {
+  return (
+    <section className="cg-hero cg-wrap">
+      <div>
+        <h1 className="cg-h1">Nigerian doctors write the cases. <em>AI answers are marked against them.</em></h1>
+        <p className="cg-lead">
+          Write one case from the kind of patient you see: the question, then what a correct answer must
+          include. The Nigerian treatment guideline (NSTG) sits beside you as you work.
+        </p>
+        <div className="cg-cta-row">
+          <Cta />
+          <Link to="/how-it-works" className="cg-link">See one case marked, in 2 minutes</Link>
+        </div>
+        <ul className="cg-facts">
+          <li>About {AUTHORING_TIME} minutes, on your phone or laptop. Your progress saves as you go.</li>
+          <li>Everyone whose case is accepted into the study is named in the acknowledgements of the research paper.</li>
+          <li>Your case is kept private and used to test AI models. <Link to="/privacy" className="cg-link">What we keep and why</Link></li>
+        </ul>
+      </div>
+      <div className="cg-hero-object">
+        <HeroSheet />
+        <p className="cg-source">Answer by {CASE_708.answerModel}, marked in the method pilot, 24 Nov to 1 Dec 2026.</p>
+      </div>
+    </section>
+  );
+}
+
+function CaseSection() {
+  const met = ITEMS.filter((x) => x.met).length;
+  return (
+    <section id="case" className="cg-sec cg-wrap" aria-labelledby="case-h">
+      <p className="cg-kicker">Case {CASE_708.id} · {CASE_708.condition} · published example</p>
+      <h2 id="case-h" className="cg-h2">Not in the answer.</h2>
+      <p className="cg-q"><span className="cg-col-label">The question</span>{CASE_708.question}</p>
+      <MarkingDevice />
+      <p className="cg-result"><b>{met} of {ITEMS.length} met.</b> The answer never mentions tuberculosis, a differential the checklist says the AI must consider.</p>
+      <p className="cg-source">Marked by the gpt-4o judge, run 1. Tuberculosis was marked missing in all 6 checks (2 judges, 3 runs each). Method pilot, 24 Nov to 1 Dec 2026.</p>
+    </section>
+  );
+}
+
+function HowSection() {
+  return (
+    <section id="how" className="cg-sec cg-wrap" aria-labelledby="how-h">
+      <h2 id="how-h" className="cg-h2">How a case works</h2>
+      <ol className="cg-steps">
+        <li className="cg-step">
+          <p className="cg-step-n">1</p>
+          <h3 className="cg-h3">You write the question</h3>
+          <p>Base it on the kind of patient you see, with the details changed.</p>
+          <p className="cg-mini cg-mini-q">“25-year-old male with sudden onset of fever, cough productive of purulent sputum…”</p>
+        </li>
+        <li className="cg-step">
+          <p className="cg-step-n">2</p>
+          <h3 className="cg-h3">You list what a correct answer must include</h3>
+          <p>The diagnosis, the key investigations and treatments, and the safety points an AI must never miss.</p>
+          <StepRows states={["written", "written", "written"]} />
+        </li>
+        <li className="cg-step">
+          <p className="cg-step-n">3</p>
+          <h3 className="cg-h3">AI answers are marked against your list</h3>
+          <p>Each line is marked met or not met, with a quote from the answer as evidence.</p>
+          <StepRows states={["met", "met", "missed"]} />
+        </li>
+      </ol>
+      <p className="cg-links">
+        <Link to="/how-it-works" className="cg-link">See one case end to end, in 2 minutes</Link>
+        <Link to="/example-cases" className="cg-link">See two example cases</Link>
+      </p>
+    </section>
+  );
+}
+
+function PilotSection() {
+  return (
+    <section id="pilot" className="cg-sec cg-wrap" aria-labelledby="pilot-h">
+      <div className="cg-pilot-head">
+        <h2 id="pilot-h" className="cg-h2">What the pilot showed</h2>
+        <div>
+          <p>Before using the marking on anything, we tested it on answers with a known flaw planted in them. The pass lines were written down before any run.</p>
+          <p>Judge repeatability is measured. Agreement with doctors is not yet.</p>
+          <p><Link to="/pilot-results" className="cg-link">Pilot results</Link></p>
+        </div>
+      </div>
+      <ul className="cg-figs">
+        {PILOT.map((r) => (
+          <li key={r.what} className={`cg-fig${r.met ? "" : " is-miss"}`}>
+            <p className="cg-fig-n">{r.n}</p>
+            <p className="cg-fig-what">{r.what}</p>
+            <p className="cg-fig-detail">{r.detail}</p>
+            <div className="cg-fig-bar" style={{ "--v": `${BAR[r.n][0]}%`, "--l": `${BAR[r.n][1]}%` } as React.CSSProperties} aria-hidden="true"><i /><b /></div>
+            <p className="cg-fig-line">Pass line: {r.line} · <b>{r.met ? "met" : "not met"}</b></p>
+          </li>
+        ))}
+      </ul>
+      <p className="cg-source">Method pilot, 24 Nov to 1 Dec 2026. 16 cases, answers from gpt-4o, gpt-4o-mini and claude-sonnet-5.</p>
+    </section>
+  );
+}
+
+function WhoSection() {
+  return (
+    <section id="who" className="cg-sec cg-wrap cg-two" aria-label="Why it matters, and who is behind it">
+      <div>
+        <h2 className="cg-h2 cg-h2-s">Why it matters</h2>
+        <p className="cg-body">
           Medical AI is already being used where mistakes are serious. To our knowledge, there is no
-          public test of whether AI answers follow the Nigerian Standard Treatment Guidelines. Your marking scheme becomes part of how
-          we check whether these systems are actually safe, in a Nigerian context, against Nigerian
-          guidelines.
+          public test of whether AI answers follow the Nigerian Standard Treatment Guidelines. Your checklist
+          becomes part of how we check whether these systems are actually safe, in a Nigerian context,
+          against Nigerian guidelines.
         </p>
-      </section>
-
-      {/* What you'll do */}
-      <section className="mt-10 border-t border-neutral-200 pt-9">
-        <h2 className="font-serif text-xl font-semibold text-neutral-900">What you'll do</h2>
-        <p className="mt-3 text-[17px] leading-relaxed text-neutral-700">
-          You'll <strong className="font-semibold text-neutral-900">write</strong> a realistic
-          clinical question, then mark what a correct response must include: the diagnosis, the key
-          investigations and treatments, and above all the safety points, the things an AI
-          must never miss or get wrong. Base it on the kind of patient you see, with the details
-          changed so no real person can be identified.
-        </p>
-        <p className="mt-4 text-[17px] leading-relaxed text-neutral-700">
-          The Nigerian treatment guideline (NSTG) sits beside you as you work. Where the guideline is
-          thin, add from your own clinical judgment and note where it came from.
-        </p>
-        <div className="mt-7">
-          <Cta />
-        </div>
-      </section>
-
-      {/* Recognition */}
-      <section className="mt-10 border-t border-neutral-200 pt-9">
-        <h2 className="font-serif text-xl font-semibold text-neutral-900">Recognition</h2>
-        <p className="mt-3 text-[17px] leading-relaxed text-neutral-700">
-          Everyone whose case is accepted into the study is named in the acknowledgements of the
-          research paper.
-        </p>
-      </section>
-
-      {/* One small stat line — proof of life, not a dashboard. */}
-      <p className="mt-10 border-t border-neutral-200 pt-6 text-sm text-neutral-500">
-        {nConditions} NSTG conditions available to author from · {nCases} cases authored so far
-      </p>
-
-      {/* The single door to the deep content. */}
-      <p className="mt-4 text-sm text-neutral-500">
-        Curious about the framework, methodology, and roadmap?{" "}
-        <Link to="/about" className="text-brand-700 underline decoration-neutral-300 underline-offset-2 hover:decoration-brand-700">
-          Read more
-        </Link>
-      </p>
-
-      {/* Who's behind this */}
-      <section className="mt-10 border-t border-neutral-200 pt-9">
-        <h2 className="font-serif text-xl font-semibold text-neutral-900">Who's behind this</h2>
-        <p className="mt-3 text-[17px] leading-relaxed text-neutral-700">
+      </div>
+      <div>
+        <h2 className="cg-h2 cg-h2-s">Who's behind this</h2>
+        <p className="cg-body">
           ClinicalGuard is an open-source project by Abdulmujeeb Opabode, MD (University of Ibadan), built
           with Nigerian doctors who write the cases.
         </p>
-      </section>
-
-      {/* Footer */}
-      <footer className="mt-10 border-t border-neutral-200 pt-8 text-sm text-neutral-500">
-        <div className="mb-3 flex flex-wrap gap-x-4 gap-y-1">
-          <Link to="/about" className="hover:text-brand-700">The framework</Link>
-          <Link to="/methodology" className="hover:text-brand-700">Methodology</Link>
-          <a href={BLOG_URL} target="_blank" rel="noreferrer" className="hover:text-brand-700">Blog</a>
-          <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="hover:text-brand-700">GitHub</a>
-        </div>
-        <p>MIT License.</p>
-        <p className="mt-1">
-          Abdulmujeeb Opabode, MD (University of Ibadan, 2025) · Abdulquddus Ajibade, MD (Senior AI
-          Engineer at Ciba Health)
+        <p className="cg-body-s">
+          Here for the research? <Link to="/about" className="cg-link whitespace-nowrap">The framework</Link> and{" "}
+          <Link to="/methodology" className="cg-link whitespace-nowrap">the methodology</Link>.
         </p>
-      </footer>
+      </div>
+    </section>
+  );
+}
+
+export function Home() {
+  usePageIndex(INDEX);
+  return (
+    <div className="cg-land">
+      <Hero />
+      <CaseSection />
+      <HowSection />
+      <PilotField total={FIELD_TOTAL.toLocaleString("en-GB")} />
+      <PilotSection />
+      <WhoSection />
+      <section id="write" className="cg-sec cg-wrap cg-close" aria-labelledby="write-h">
+        <h2 id="write-h" className="cg-h2">Take your time. One careful case is worth more than several rushed ones.</h2>
+        <div className="cg-cta-row">
+          <Cta />
+          <Link to="/example-cases" className="cg-link">See two example cases</Link>
+        </div>
+      </section>
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../AuthContext";
 import { supabase } from "../supabase";
 import { PageContainer, ErrorBox } from "../components/ui";
+import { Mark } from "../components/Mark";
 
 export function Login() {
   const { user, loading } = useAuth();
@@ -60,13 +61,16 @@ export function Login() {
 
   return (
     <PageContainer>
-      <div className="mx-auto w-full max-w-sm">
-        <h1 className="font-serif text-xl font-semibold text-neutral-900">Sign in</h1>
-        {reason && <p className="mt-1 text-sm font-medium text-neutral-700">{reason}</p>}
-        <p className="mt-1 text-sm text-neutral-500">
+      {/* A paper card with the mark (design/REBUILD.md); same fields, copy and sign-in flow. */}
+      <div className="cg-paper-card mx-auto w-full max-w-md lg:mt-4">
+        <Mark size={34} className="text-brand-700" />
+        <h1 className="cg-page-title mt-5">Sign in</h1>
+        {reason && <p className="mt-3 text-[15px] font-medium text-neutral-800">{reason}</p>}
+        <p className="mt-2 text-[15px] leading-relaxed text-neutral-600">
           Identifies you as the author of what you submit. One tap, no account to create.
         </p>
-        <p className="mt-1 text-sm text-neutral-500">
+        <p className="mt-1 text-[15px] leading-relaxed text-neutral-600">After this, you pick a condition and write the case.</p>
+        <p className="mt-1 text-[15px] leading-relaxed text-neutral-600">
           We keep your name, email and the cases you write. <Link to="/privacy" className="text-brand-700 underline underline-offset-2 hover:no-underline">What we keep and why</Link>.
         </p>
 
@@ -76,7 +80,7 @@ export function Login() {
           <button
             onClick={signInWithGoogle}
             disabled={busy}
-            className="cg-btn-primary flex w-full items-center justify-center gap-2.5 py-2.5"
+            className="cg-btn-primary flex w-full items-center justify-center gap-2.5 py-3"
           >
             <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
               <path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.2 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/>
@@ -87,14 +91,14 @@ export function Login() {
             Continue with Google
           </button>
 
-          <div className="flex items-center gap-3 text-xs uppercase tracking-wide text-neutral-400">
-            <span className="h-px flex-1 bg-neutral-200" />
+          <div className="flex items-center gap-3 text-xs uppercase tracking-wide text-neutral-500">
+            <span className="h-px flex-1 bg-neutral-300" />
             or
-            <span className="h-px flex-1 bg-neutral-200" />
+            <span className="h-px flex-1 bg-neutral-300" />
           </div>
 
           {linkSent ? (
-            <p className="rounded-lg border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm text-neutral-600">
+            <p className="rounded border border-neutral-300 bg-neutral-100 px-4 py-3 text-sm text-neutral-700">
               Check your email, we sent a sign-in link to <strong>{email.trim()}</strong>.
             </p>
           ) : (

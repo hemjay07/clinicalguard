@@ -975,6 +975,28 @@ def test_expected_none_declared_defaults_false(client):
     assert exp["required_treatments"]["expected_none_declared"] is False
 
 
+def test_situational_none_declared_round_trips(client):
+    """'Nothing to add' on the guided flow's "When it depends" step persists in
+    the case JSON, distinct from empty situational and escalation lists."""
+    case_id = client.post("/api/v1/eval-cases", json=valid_payload(situational_none_declared=True, escalation=[])).json()["id"]
+    exp = client.get(f"/api/v1/eval-cases/{case_id}").json()["expected_response"]
+    assert exp["situational_none_declared"] is True
+    assert exp["escalation_triggers"] == []
+    default_id = client.post("/api/v1/eval-cases", json=valid_payload()).json()["id"]
+    assert client.get(f"/api/v1/eval-cases/{default_id}").json()["expected_response"]["situational_none_declared"] is False
+
+
+def test_section_fill_stats_counts_when_it_depends_declaration(owner_client):
+    """A 'Nothing to add' on the "When it depends" step is counted, so the step does not read as skipped."""
+    owner_client.post("/api/v1/eval-cases", json=valid_payload(
+        situational_none_declared=True, escalation=[],
+        investigations={"required": ["Blood glucose"], "expected": [], "situational": []},
+        treatments={"required": ["Artesunate"], "expected": [], "situational": []},
+    ))
+    s = owner_client.get("/api/v1/eval-cases/section-fill-stats?n=10").json()["sections"]
+    assert s["nothing_to_add_situational"]["count"] >= 1
+
+
 def test_section_fill_stats_requires_owner(client):
     assert client.get("/api/v1/eval-cases/section-fill-stats").status_code == 403
 

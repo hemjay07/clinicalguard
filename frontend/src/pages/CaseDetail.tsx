@@ -9,6 +9,8 @@ import { ARCHETYPES, PROVENANCE_TIERS } from "../guidance";
 import { LABELS } from "../labels";
 import { fromExpectedResponse } from "../caseForm";
 import { emptyOptional } from "../flow";
+import { ChecklistRow } from "../components/ChecklistRow";
+import { Mark } from "../components/Mark";
 
 // The case page is the one author-facing surface where the framework's own
 // short names for the reasoning patterns still earn their place: as chips on
@@ -25,9 +27,9 @@ function TierBlock({ label, items }: { label: string; items?: string[] }) {
   if (!items || items.length === 0) return null;
   return (
     <div className="mb-2">
-      <div className="text-xs font-medium tracking-wide text-neutral-400">{label}</div>
-      <ul className="list-disc space-y-1 pl-5 text-sm text-slate-700">
-        {items.map((t, i) => <li key={i}>{t}</li>)}
+      <div className="text-xs font-medium tracking-wide text-neutral-500">{label}</div>
+      <ul className="mt-0.5">
+        {items.map((t, i) => <ChecklistRow key={i} text={t} />)}
       </ul>
     </div>
   );
@@ -37,11 +39,12 @@ function SituationalBlock({ items, valueKey }: { items?: { trigger: string; [k: 
   if (!items || items.length === 0) return null;
   return (
     <div className="mb-2">
-      <div className="text-xs font-medium tracking-wide text-neutral-400">Only in some situations</div>
-      <ul className="space-y-1 pl-5 text-sm text-slate-700">
+      <div className="text-xs font-medium tracking-wide text-neutral-500">Only in some situations</div>
+      <ul className="mt-0.5">
         {items.map((s, i) => (
-          <li key={i} className="list-disc">
-            {s[valueKey]} <span className="text-slate-400">— trigger: {s.trigger}</span>
+          <li key={i} className="cg-row cg-row-written">
+            <span className="cg-row-mark" aria-hidden="true" />
+            <span className="cg-row-text">{s[valueKey]} <span className="text-slate-500">— trigger: {s.trigger}</span></span>
           </li>
         ))}
       </ul>
@@ -88,11 +91,21 @@ export function CaseDetail() {
           thank-you, attribution, edit pointer, the contribute-more prompt,
           author-another — and nothing else. */}
       {nav?.submitted && (
-        <div className="cg-screen-enter cg-card mb-6 px-6 py-7 sm:px-8">
-          <h2 className="font-serif text-2xl font-semibold text-neutral-900">
+        <div className="cg-screen-enter cg-paper-card mb-8">
+          <Mark size={30} className="text-brand-700" />
+          <h2 className="cg-page-title mt-4">
             Thank you. Your case is submitted.
           </h2>
-          <p className="mt-2.5 text-sm leading-relaxed text-neutral-600">
+          {/* Wording approved by the founder, 13 Dec 2026. Built from sentences the site already uses
+              (the review note and the landing's step 3). */}
+          <div className="mt-5 border-y border-neutral-300 py-4">
+            <p className="cg-page-kicker">What happens next</p>
+            <ol className="mt-1 space-y-1.5 text-[15px] leading-relaxed text-neutral-800">
+              <li className="grid grid-cols-[1.5rem_1fr]"><span className="font-mono text-sm text-neutral-500">1</span>The ClinicalGuard maintainers read your case.</li>
+              <li className="grid grid-cols-[1.5rem_1fr]"><span className="font-mono text-sm text-neutral-500">2</span>If it is accepted into the study, AI answers to your question are marked against your checklist, line by line, each with a quote from the answer as evidence.</li>
+            </ol>
+          </div>
+          <p className="mt-4 text-sm leading-relaxed text-neutral-600">
             If your case is accepted into the study, you'll be named in the acknowledgements of the research paper.
           </p>
           <p className="mt-1 text-sm leading-relaxed text-neutral-500">
@@ -103,7 +116,7 @@ export function CaseDetail() {
               the moment the author finishes is the worst possible time to
               tell them their work looks incomplete. */}
           {emptyCount > 0 && (
-            <p className="mt-2 text-sm text-neutral-400">
+            <p className="mt-2 text-sm text-neutral-500">
               {emptyCount} optional section{emptyCount === 1 ? " is" : "s are"} still empty. Add {emptyCount === 1 ? "it" : "them"} any time from Cases.
             </p>
           )}
@@ -111,7 +124,7 @@ export function CaseDetail() {
           {/* The one that matters: capture willingness at the moment of
               completion. Visually distinct so it doesn't sink under the
               thank-you. Capture-only — the owner follows up manually. */}
-          <div className="mt-5 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3.5">
+          <div className="mt-5 rounded border border-brand-200 bg-brand-50 px-4 py-3.5">
             {optedIn ? (
               <p className="text-sm font-medium text-brand-800">
                 Noted. Thank you, that genuinely helps this research.
@@ -134,14 +147,14 @@ export function CaseDetail() {
 
           <div className="mt-5">
             <Link to="/author" className="text-sm font-medium text-brand-700 hover:underline">
-              Author another case →
+              Write another case →
             </Link>
           </div>
         </div>
       )}
 
       {nav?.updated && (
-        <div className="mb-5 rounded-lg border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800">
+        <div className="mb-5 rounded border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800">
           <p className="font-medium">Case updated. This is your case as it is now saved.</p>
           {(nav.warnings?.length ?? 0) > 0 && (
             <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-brand-800/80">
@@ -166,7 +179,7 @@ export function CaseDetail() {
                 <Link to={`/cases/${data.id}/edit`} className="cg-btn-secondary px-4 py-2 text-sm">Edit case</Link>
               )}
             </div>
-            <h1 className="mt-2 text-2xl font-semibold text-neutral-900">
+            <h1 className="cg-page-title mt-3">
               {data.conditions.length
                 ? data.conditions.map((c) => displayName(c.name)).join(", ")
                 : `Case #${data.id}`}
@@ -184,7 +197,7 @@ export function CaseDetail() {
               {data.updated_at && <span>· edited {new Date(data.updated_at).toLocaleDateString()}</span>}
             </div>
 
-            <div className="mt-5 grid gap-4">
+            <div className="mt-6 grid gap-4">
               <SectionCard title={LABELS.query}>
                 <p className="text-sm text-slate-700">{data.query}</p>
                 {e.what_this_evaluates && (

@@ -6,8 +6,8 @@ import { CONTACT_EMAIL } from "../components/SiteFooter";
 export function Privacy() {
   return (
     <PageContainer>
-      <article className="mx-auto max-w-2xl">
-        <h1 className="font-serif text-2xl font-semibold text-neutral-900">Privacy</h1>
+      <article className="mx-auto max-w-2xl lg:mx-0">
+        <h1 className="cg-page-title">Privacy</h1>
         <p className="mt-2 text-slate-600">What ClinicalGuard keeps when you sign in and write a case, and what it is used for.</p>
 
         <h2 className="mt-8 text-lg font-semibold text-neutral-900">What we keep</h2>

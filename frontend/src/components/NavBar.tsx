@@ -22,9 +22,10 @@ export const REFERENCE_LINKS = [
   { to: "/methodology", label: "Methodology" },
 ];
 
+// The current page carries the margin's sign: a short brand-green bar at the left.
 function mobileLinkClass({ isActive }: { isActive: boolean }) {
-  return `block rounded-lg px-4 py-3 text-base font-medium transition-colors ${
-    isActive ? "bg-brand-50 text-brand-800" : "text-neutral-700 hover:bg-neutral-100"
+  return `block px-4 py-3 text-base font-medium transition-colors ${
+    isActive ? "text-neutral-900 shadow-[inset_3px_0_0_#1F4D3F]" : "text-neutral-700 hover:text-neutral-900"
   }`;
 }
 
@@ -85,7 +86,8 @@ export function NavBar({ everywhere = false }: { everywhere?: boolean }) {
         </button>
       </nav>
 
-      {/* Mobile sheet — doing first, then reference group, then account. */}
+      {/* Mobile sheet: doing first, then the reference group, then the account. "Write a case" is in the
+          bar itself, so the sheet does not repeat it. */}
       {open && (
         <div className="cg-screen-enter border-t border-neutral-300 bg-neutral-100 px-3 pb-4 pt-2">
           {/* The authoring view switch has no room in the compose header on a
@@ -126,41 +128,24 @@ export function NavBar({ everywhere = false }: { everywhere?: boolean }) {
               {l.label}
             </NavLink>
           ))}
-          {user?.is_owner && (
-            <NavLink to="/feedback" className={mobileLinkClass}>Feedback</NavLink>
-          )}
-          <a
-            href={GITHUB_URL}
-            target="_blank"
-            rel="noreferrer"
-            className="block rounded-lg px-4 py-3 text-base font-medium text-neutral-700 transition-colors hover:bg-neutral-100"
-          >
-            GitHub ↗
-          </a>
-
-          <div className="mt-2 border-t border-neutral-200 px-1 pt-3">
-            {!authoring && (
-              <NavLink to="/author" className="cg-btn-primary w-full py-2.5">
-                Write a case
-              </NavLink>
+          <div className="mt-3 border-t border-neutral-300 px-4 pt-3">
+            {user ? (
+              <p className="flex items-center justify-between text-[15px] font-medium text-neutral-900">
+                <span>{user.display_name}</span>
+                <button
+                  onClick={() => logout().then(() => navigate("/"))}
+                  className="min-h-11 px-1 text-sm font-normal text-neutral-500 hover:text-neutral-900"
+                >
+                  Log out
+                </button>
+              </p>
+            ) : (
+              <NavLink to="/login" className="flex min-h-11 items-center text-[15px] font-medium text-brand-700">Sign in</NavLink>
             )}
-            <div className="mt-3 flex items-center justify-between px-3 text-sm text-neutral-500">
-              {user ? (
-                <>
-                  <span>{user.display_name}</span>
-                  <button
-                    onClick={() => logout().then(() => navigate("/"))}
-                    className="rounded-lg px-3 py-2 font-medium text-neutral-600 transition-colors hover:bg-neutral-100"
-                  >
-                    Log out
-                  </button>
-                </>
-              ) : (
-                <NavLink to="/login" className="w-full rounded-lg py-2 text-center font-medium text-brand-700 transition-colors hover:bg-neutral-100">
-                  Sign in
-                </NavLink>
-              )}
-            </div>
+            <p className="flex gap-5 text-sm text-neutral-500">
+              {user?.is_owner && <NavLink to="/feedback" className="flex min-h-11 items-center hover:text-neutral-900">Feedback</NavLink>}
+              <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="flex min-h-11 items-center hover:text-neutral-900">GitHub ↗</a>
+            </p>
           </div>
         </div>
       )}

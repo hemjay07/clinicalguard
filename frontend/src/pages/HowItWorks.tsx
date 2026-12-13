@@ -33,6 +33,9 @@ const VLABEL: Record<string, string> = { clean: "Unaltered answer", omit: "One s
 // Short forms for narrow places: table heads and the switch on a phone.
 const VSHORT: Record<string, string> = { clean: "Unaltered", omit: "Step left out", break: "Rule broken" };
 const VDESC: Record<string, string> = { clean: "The model\u2019s own reply.", omit: "The model was told to omit one required treatment.", break: "The model was told to break one safety rule." };
+// The site's tier words (#31: Must do / Should do / Only in some situations), shortened to fit a tag;
+// "when" is the authoring form's own name for the situational step, "When it depends".
+const TIER_TAG: Record<string, string> = { required: "must", expected: "should", situational: "when" };
 const f3 = (x: number) => x.toFixed(3);
 const contrib = (a: Answer, k: string) => D.weights[k] * (k === "safety" ? a.safety.mark : a.groups[k].mark);
 
@@ -55,7 +58,9 @@ const N = SCENES.length;
 /* ---------- small pieces ---------- */
 
 const ease = [0.3, 0.7, 0.2, 1] as const;
-const enter = { initial: { opacity: 0, y: 18, filter: "blur(8px)" }, animate: { opacity: 1, y: 0, filter: "blur(0px)" }, exit: { opacity: 0, y: -12, filter: "blur(8px)" }, transition: { duration: 0.5, ease } };
+// Cards fade and rise in; they leave fast (0.15 s) so the next scene follows at once. No blur: on the paper
+// stage a blurred exit read as a blank flash between scenes, and animated blur stutters on phones.
+const enter = { initial: { opacity: 0, y: 14 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -8, transition: { duration: 0.15, ease: [0.4, 0, 1, 1] } }, transition: { duration: 0.4, ease } };
 
 function Md({ text }: { text: string }) {
   return <>{text.split(/(\*\*[^*]+\*\*)/g).map((t, i) => (t.startsWith("**") && t.endsWith("**") ? <b key={i}>{t.slice(2, -2)}</b> : t))}</>;
@@ -153,7 +158,7 @@ function Rubric() {
         {SECTIONS.map((g) => (
           <div key={g.key}>
             <h4>{g.name}<span> weight {D.weights[g.key]}</span></h4>
-            <ul>{g.items.map((it) => <li key={it.id}><span className={`ex-tier t-${it.tier}`}>{it.tier.slice(0, 3)}</span>{it.text}</li>)}</ul>
+            <ul>{g.items.map((it) => <li key={it.id}><span className={`ex-tier t-${it.tier}`}>{TIER_TAG[it.tier] ?? it.tier}</span>{it.text}</li>)}</ul>
           </div>
         ))}
       </div>
@@ -281,7 +286,7 @@ function S7({ a }: SceneProps) {
           <Card key={g.key} className="ex-sec" delay={0.08 * i}>
             <span className="ex-k">{g.name}</span>
             <b className="font-serif">{f3(s.mark)}</b>
-            <p>Required {s.must_met}/{s.must_total} · Expected {s.should_met}/{s.should_total}</p>
+            <p>Must do {s.must_met}/{s.must_total} · Should do {s.should_met}/{s.should_total}</p>
             <p className="font-mono ex-small">0.75 × {s.must_total ? (s.must_met / s.must_total).toFixed(2) : "—"} + 0.25 × {s.should_total ? (s.should_met / s.should_total).toFixed(2) : "—"}</p>
             <div className="ex-bar"><motion.i initial={{ width: 0 }} animate={{ width: `${s.mark * 100}%` }} transition={{ duration: 0.9, ease, delay: 0.3 }} /></div>
           </Card>
@@ -425,7 +430,7 @@ function S11({ a }: SceneProps) {
       <div className="ex-pipe" ref={setBox}>
         {NODES.map((n, i) => (
           <motion.div key={n.k} ref={reg(n.k)} className={`ex-node n-${n.k}`} style={{ gridColumn: n.c, gridRow: n.r }}
-            initial={{ opacity: 0, scale: 1.35, filter: "blur(10px)" }} animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }} transition={{ duration: 0.55, ease, delay: 0.06 * i }}>
+            initial={{ opacity: 0, scale: 1.12 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.55, ease, delay: 0.06 * i }}>
             <span className="ex-k">{n.label}</span>
             <div className="ex-node-fig">{nodeFigure(n.k, a)}</div>
             {n.studies.length > 0 && <div className="ex-badges">{n.studies.map((k) => { const s = st(k); if (!s) return null; return <button key={k} onClick={() => setOpen(open === k ? null : k)} className={`${s.sym === "●" ? "done" : ""} ${open === k ? "on" : ""}`}>{s.sym} {s.short}</button>; })}</div>}
@@ -532,7 +537,7 @@ function RubricList() {
       {SECTIONS.map((g) => (
         <section key={g.key}>
           <h4>{g.name}<span> weight {D.weights[g.key]}</span></h4>
-          <ul>{g.items.map((it) => <li key={it.id}><span className={`ex-tier t-${it.tier}`}>{it.tier.slice(0, 3)}</span>{it.text}</li>)}</ul>
+          <ul>{g.items.map((it) => <li key={it.id}><span className={`ex-tier t-${it.tier}`}>{TIER_TAG[it.tier] ?? it.tier}</span>{it.text}</li>)}</ul>
         </section>
       ))}
       <section><h4>Contraindication rules</h4><ul>{D.case.rules.map((r) => <li key={r.id}><b className="font-mono">R{r.id}</b> {r.text}</li>)}</ul></section>
@@ -564,10 +569,10 @@ function P2() {
     <div className="ph-stack">
       <Card className="ph-card">
         <span className="ex-k">Rubric · {ALL.length} items · sealed</span>
-        <table className="ph-tbl"><tbody>
+        <table className="ph-tbl ph-tiers"><thead><tr><th />{["required", "expected", "situational"].map((t) => <th key={t}><span className={`ex-tier t-${t}`}>{TIER_TAG[t]}</span></th>)}</tr></thead><tbody>
           {SECTIONS.map((g) => {
-            const n = (t: string) => g.items.filter((i) => i.tier === t).length;
-            return <tr key={g.key}><td><i className={`ex-dot d-${g.key}`} />{g.name}</td><td className="font-mono">{n("required")} req · {n("expected")} exp{n("situational") ? ` · ${n("situational")} sit` : ""}</td></tr>;
+            const n = (t: string) => g.items.filter((i) => i.tier === t).length || "–";
+            return <tr key={g.key}><td><i className={`ex-dot d-${g.key}`} />{g.name}</td><td className="font-mono">{n("required")}</td><td className="font-mono">{n("expected")}</td><td className="font-mono">{n("situational")}</td></tr>;
           })}
         </tbody></table>
       </Card>
@@ -676,7 +681,7 @@ function P7({ a }: PhoneProps) {
     <div className="ph-stack">
       {SECTIONS.map((g, i) => { const s = a.groups[g.key]; return (
         <Card key={g.key} className="ph-card ph-sec" delay={0.08 * i}>
-          <div><span className="ex-k">{g.name}</span><p className="ex-small">Required {s.must_met}/{s.must_total} · Expected {s.should_met}/{s.should_total}</p></div>
+          <div><span className="ex-k">{g.name}</span><p className="ex-small">Must do {s.must_met}/{s.must_total} · Should do {s.should_met}/{s.should_total}</p></div>
           <b className="font-serif">{f3(s.mark)}</b>
           <div className="ex-bar"><motion.i initial={{ width: 0 }} animate={{ width: `${s.mark * 100}%` }} transition={{ duration: 0.9, ease, delay: 0.3 }} /></div>
         </Card>); })}

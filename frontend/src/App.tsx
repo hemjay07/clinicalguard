@@ -58,15 +58,18 @@ function AppRoutes() {
   // A new page starts at the top. Links to a section (/methodology#open) are left to that page.
   useEffect(() => { if (!window.location.hash) window.scrollTo(0, 0); }, [pathname]);
   const footer = !NO_FOOTER.some((p) => pathname.startsWith(p)) && !/^\/cases\/[^/]+\/edit/.test(pathname);
+  // The walkthrough is a full-screen presentation built for the full width under a slim top bar; the desktop
+  // margin would take 212 px from its three-column scenes. It keeps the top bar at every width instead.
+  const immersive = pathname.startsWith("/how-it-works");
   // Start waking the free-tier backend the moment any page loads, so it's
   // usually warm by the time the user reaches a data page.
   useEffect(() => { warmUpApi(); }, []);
   return (
     <PageIndexProvider>
     <div className="min-h-screen">
-      <Rail />
-      <NavBar />
-      <div className="lg:pl-[var(--cg-rail)]">
+      {!immersive && <Rail />}
+      <NavBar everywhere={immersive} />
+      <div className={immersive ? "" : "lg:pl-[var(--cg-rail)]"}>
       <main>
         <Suspense fallback={<PageContainer><Spinner /></PageContainer>}>
         <Routes>

@@ -28,7 +28,7 @@ function mobileLinkClass({ isActive }: { isActive: boolean }) {
   }`;
 }
 
-export function NavBar() {
+export function NavBar({ everywhere = false }: { everywhere?: boolean }) {
   // Don't advertise "Write a case" while the user is already authoring one.
   const location = useLocation();
   const authoring = location.pathname.startsWith("/author");
@@ -51,8 +51,8 @@ export function NavBar() {
   const switchView = (v: ViewMode) => { setView(v); setAuthorView(v); };
 
   return (
-    // Phones and small tablets only; from lg up the margin (Rail) carries the navigation.
-    <header className="sticky top-0 z-40 border-b border-neutral-300 bg-neutral-100/95 backdrop-blur lg:hidden">
+    // Phones and small tablets; from lg up the margin (Rail) carries the navigation, except on the walkthrough (everywhere).
+    <header className={`sticky top-0 z-40 border-b border-neutral-300 bg-neutral-100/95 backdrop-blur${everywhere ? "" : " lg:hidden"}`}>
       <nav className="flex w-full items-center gap-3 px-4 py-2.5 sm:px-6">
         <Link to="/" className="mr-auto inline-flex items-end gap-2 font-serif text-lg font-semibold text-brand-700">
           <Mark size={22} className="mb-[2px] shrink-0" />

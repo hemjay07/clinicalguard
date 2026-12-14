@@ -8,7 +8,7 @@ import { PageIndexProvider } from "./components/pageIndex";
 import { Home } from "./pages/Home";
 import { Login } from "./pages/Login";
 import { NotFound } from "./pages/NotFound";
-import { Spinner, PageContainer } from "./components/ui";
+import { Spinner, PageContainer, ServerDown } from "./components/ui";
 import { SiteFooter } from "./components/SiteFooter";
 
 // Every page but the landing, sign-in and not-found loads on its first visit,
@@ -33,9 +33,11 @@ const Privacy = lazy(() => import("./pages/Privacy").then((m) => ({ default: m.P
 // sees only their own cases), and the decomposition task. Reference material
 // (conditions, safety rules, methodology) stays open.
 function RequireAuth({ children }: { children: React.ReactNode }) {
-  const { user, loading } = useAuth();
+  const { user, loading, serverDown, retry } = useAuth();
   const location = useLocation();
   if (loading) return <PageContainer><Spinner /></PageContainer>;
+  // Signed in, but the server did not answer: say so, rather than sending a signed-in doctor back to the form.
+  if (serverDown) return <PageContainer><ServerDown onRetry={retry} /></PageContainer>;
   if (!user) return <Navigate to="/login" state={{ from: location.pathname + location.search }} replace />;
   return <>{children}</>;
 }

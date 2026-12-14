@@ -91,3 +91,19 @@ export function Pager({ page, pages, onPage, label = "Pages" }: { page: number; 
     </nav>
   );
 }
+
+// Shown instead of the sign-in form when the doctor is signed in but the ClinicalGuard server did not
+// answer who they are (AuthContext retried for about half a minute first).
+export function ServerDown({ onRetry }: { onRetry: () => void }) {
+  return (
+    <div className="cg-paper-card mx-auto w-full max-w-md lg:mt-4" role="alert">
+      <h1 className="font-serif text-[26px] font-medium leading-tight text-neutral-900">You're signed in, but the ClinicalGuard server didn't answer.</h1>
+      <p className="mt-3 text-[15px] leading-relaxed text-neutral-700">
+        It may still be waking up, or your connection may not be reaching it. Try again in a moment. If it keeps
+        happening, switch between Wi-Fi and mobile data.
+      </p>
+      <button type="button" onClick={onRetry} className="cg-btn-primary mt-5 px-5 py-2.5">Try again</button>
+    </div>
+  );
+}
+

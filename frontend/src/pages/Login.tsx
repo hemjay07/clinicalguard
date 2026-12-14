@@ -6,11 +6,11 @@ import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../AuthContext";
 import { supabase } from "../supabase";
-import { PageContainer, ErrorBox } from "../components/ui";
+import { PageContainer, ErrorBox, ServerDown } from "../components/ui";
 import { Mark } from "../components/Mark";
 
 export function Login() {
-  const { user, loading } = useAuth();
+  const { user, loading, serverDown, retry, linkError } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const sent = (location.state as { from?: string } | null)?.from;
@@ -59,6 +59,8 @@ export function Login() {
     else setLinkSent(true);
   }
 
+  if (serverDown) return <PageContainer><ServerDown onRetry={retry} /></PageContainer>;
+
   return (
     <PageContainer>
       {/* A paper card with the mark (design/REBUILD.md); same fields, copy and sign-in flow. */}
@@ -76,6 +78,13 @@ export function Login() {
 
         <div className="mt-6 space-y-4">
           {error && <ErrorBox message={error} />}
+          {/* The emailed link came back expired or already used (read in AuthContext on arrival). */}
+          {linkError && !user && (
+            <p className="rounded border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-900" role="alert">
+              That sign-in link has expired or was already used. Some email apps open links to check them, which
+              uses them up. Send yourself a new link below, or continue with Google.
+            </p>
+          )}
 
           <button
             onClick={signInWithGoogle}

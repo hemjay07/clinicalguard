@@ -20,6 +20,7 @@
 .cg-facts li { padding: 9px 0; border-top: 1px solid var(--cg-line); }
 .cg-facts li:last-child { border-bottom: 1px solid var(--cg-line); }
 .cg-cta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px; }
+.cg-byline { margin: 14px 0 0; font-size: 15px; line-height: 1.45; color: var(--cg-ink-2); }
 .cg-sheet { position: relative; isolation: isolate; margin: 0; background: var(--cg-surface); border: 1px solid var(--cg-line); border-radius: 4px; padding: 22px 20px 18px; box-shadow: 0 40px 80px -56px rgba(60, 45, 20, .5); }
 .cg-sheet::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--cg-surface); border: 1px solid var(--cg-line); border-radius: 4px; transform: rotate(1.4deg) translate(3px, 6px); }
 .cg-sheet-q { font: 400 15.5px/1.5 "Newsreader", Georgia, serif; color: var(--cg-ink); margin: 6px 0 18px; }

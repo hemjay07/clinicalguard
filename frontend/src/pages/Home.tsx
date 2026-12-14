@@ -116,6 +116,8 @@ function Hero() {
           <Cta />
           <Link to="/how-it-works" className="cg-link">See one case marked, in 2 minutes</Link>
         </div>
+        {/* Who is asking, beside the ask (approved 14 Dec 2026): a doctor decides here whether to give 30 minutes. */}
+        <p className="cg-byline">By Abdulmujeeb Opabode, MD (University of Ibadan)</p>
         <ul className="cg-facts">
           <li>About {AUTHORING_TIME} minutes, on your phone or laptop. Your progress saves as you go.</li>
           <li>Everyone whose case is accepted into the study is named in the acknowledgements of the research paper.</li>

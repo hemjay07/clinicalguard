@@ -15,3 +15,7 @@ jobs:
     steps:
       - name: Ping health endpoint
         run: curl -sS --max-time 90 https://clinicalguard-api.onrender.com/health
+      # /health never reads the database, so Supabase's free tier saw no activity
+      # and paused it. This page runs one count query. -f fails the job if it errors.
+      - name: Ping a page that reads the database
+        run: curl -fsS --max-time 90 https://clinicalguard-api.onrender.com/api/v1/eval-cases/count

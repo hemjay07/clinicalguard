@@ -142,7 +142,7 @@ function S0({ setV, v }: SceneProps) {
 function Vignette({ big }: { big?: boolean }) {
   return (
     <Card className={big ? "ex-vig big" : "ex-vig"}>
-      <span className="ex-k">Clinical vignette · case {D.case.id} · written by a physician</span>
+      <span className="ex-k">Clinical vignette · case {D.case.id} · approved by a physician</span>
       <p className="font-serif">{D.case.question}</p>
     </Card>
   );
@@ -153,7 +153,7 @@ function S1() { return <div className="ex-center"><Vignette big /></div>; }
 function Rubric() {
   return (
     <Card className="ex-rubric">
-      <span className="ex-k">Rubric · {ALL.length} items · written by a physician</span>
+      <span className="ex-k">Rubric · {ALL.length} items · approved by a physician</span>
       <div className="ex-rub-cols ex-scroll">
         {SECTIONS.map((g) => (
           <div key={g.key}>
@@ -381,8 +381,8 @@ const EDGES = [["rubric", "judge"], ["vignette", "model"], ["model", "response"]
 
 function nodeFigure(k: string, a: Answer): ReactNode {
   switch (k) {
-    case "rubric": return <>Written by a physician · {ALL.length} items · 3 tiers</>;
-    case "vignette": return <>Case {D.case.id} · written by a physician</>;
+    case "rubric": return <>Approved by a physician · {ALL.length} items · 3 tiers</>;
+    case "vignette": return <>Case {D.case.id} · approved by a physician</>;
     case "rules": return <>{D.case.rules.length} contraindications · verified library</>;
     case "model": return <span className="font-mono">{a.model.replace(/-(\d{4}-\d{2}-\d{2})$/, " $1")}</span>;
     case "response": return <>{a.label}{a.planted ? " · planted line" : a.target_item ? " · item omitted" : ""}</>;
@@ -461,8 +461,8 @@ function S11({ a }: SceneProps) {
 type Phys = { mark: "done" | "need"; text: string } | null;
 const PHYS: Phys[] = [
   null,
-  { mark: "done", text: "A practising physician wrote this case." },
-  { mark: "done", text: "The same physician wrote the rubric. The contraindication rules were reviewed by an MD." },
+  { mark: "done", text: "A practising physician approved this case." },
+  { mark: "done", text: "The same physician approved the rubric. The contraindication rules were reviewed by an MD." },
   null, null, null,
   { mark: "need", text: "Physician review needed: a sample of the judge’s verdicts must be checked against physicians’ own verdicts." },
   null,

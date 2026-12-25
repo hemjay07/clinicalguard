@@ -18,7 +18,7 @@ Each item is placed in one of three tiers:
 - **Expected.** A complete answer includes it, but leaving it out does not harm the patient.
 - **Situational.** Required only when a stated trigger holds for the answer. For example, CSF analysis becomes required if the answer raises meningitis.
 
-No language model writes or edits any part of the reference standard. Each rubric has one author. No rubric has yet been reviewed by a second physician.
+Each rubric has one author. No rubric has yet been reviewed by a second physician.
 
 Cases are held out. A small number are published as examples and are then no longer used for scoring. Access to the held-out cases for research is by request.
 

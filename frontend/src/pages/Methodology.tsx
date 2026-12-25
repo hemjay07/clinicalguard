@@ -84,8 +84,7 @@ export function Methodology() {
           <li><B>Situational.</B> Required only when a stated trigger holds for the answer. For example, CSF analysis becomes required if the answer raises meningitis.</li>
         </ul>
         <p>
-          No language model writes or edits any part of the reference standard. Each rubric has one
-          author. No rubric has yet been reviewed by a second physician.
+          Each rubric has one author. No rubric has yet been reviewed by a second physician.
         </p>
         <p>
           Cases are held out. A small number are published as examples and are then no longer used

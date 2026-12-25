@@ -1326,7 +1326,7 @@
    "state": "not started",
    "what": "Before a case enters the corpus, a second physician reviews the vignette, the rubric and the safety rules for clinical correctness and fidelity to the guideline. Disagreements are recorded per item.",
    "why": "Every downstream score assumes the rubric is correct. A single-author rubric is one physician's reading of the guideline; without independent review, rubric error cannot be separated from model error.",
-   "here": "This case has 34 rubric items written by one physician. No second physician has confirmed, for example, that echocardiography belongs in the required tier for the initial management of acute decompensated heart failure."
+   "here": "This case has 34 rubric items approved by one physician. No second physician has confirmed, for example, that echocardiography belongs in the required tier for the initial management of acute decompensated heart failure."
   },
   {
    "key": "tier",

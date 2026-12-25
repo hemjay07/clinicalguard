@@ -127,7 +127,7 @@ export function About() {
         <p>
           <strong className={B}>Physicians write the reference standard.</strong> A physician
           writes a clinical vignette and the rubric (marking scheme) for a correct answer, with the
-          guideline beside them. No language model writes any part of it.
+          guideline beside them.
         </p>
         <p>
           <strong className={B}>AI answers are scored against it.</strong> A judge model checks

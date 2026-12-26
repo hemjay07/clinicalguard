@@ -5,7 +5,7 @@ import { useState } from "react";
 import type { SourceMaterial } from "../types";
 import type { ScreenKind } from "../flow";
 import { Spinner, ErrorBox } from "./ui";
-import { GapsNotice, TreatmentTakenDown } from "./GuidelineNotice";
+import { GapsNotice, TakenDown } from "./GuidelineNotice";
 
 export type SourceSection =
   | "intro" | "findings" | "investigations" | "treatments"
@@ -132,12 +132,12 @@ export function SourcePanel({ data, loading, error, openSections = [], resetKey 
               )}
             </Collapsible>
 
-            <Collapsible title="Investigations" count={data.investigations_pool.items.length} defaultOpen={isOpen("investigations")}>
-              <PlainList items={data.investigations_pool.items} />
+            <Collapsible title="Investigations" count={data.investigations_taken_down ? undefined : data.investigations_pool.items.length} defaultOpen={data.investigations_taken_down || isOpen("investigations")}>
+              {data.investigations_taken_down ? <TakenDown pages={data.book_pages} /> : <PlainList items={data.investigations_pool.items} />}
             </Collapsible>
 
             <Collapsible title="Treatments" count={data.treatment_taken_down ? undefined : Object.values(data.treatments_pool.by_type).flat().length} defaultOpen={data.treatment_taken_down || isOpen("treatments")}>
-              {data.treatment_taken_down ? <TreatmentTakenDown /> : Object.keys(data.treatments_pool.by_type).length === 0 ? (
+              {data.treatment_taken_down ? <TakenDown pages={data.book_pages} /> : Object.keys(data.treatments_pool.by_type).length === 0 ? (
                 <p className="text-slate-500">None recorded.</p>
               ) : (
                 Object.entries(data.treatments_pool.by_type).map(([type, items]) => (

@@ -7,11 +7,14 @@ export function GapsNotice({ className }: { className: string }) {
   );
 }
 
-// In place of a treatment the server holds back (clinicalguard/api/taken_down.py).
-export function TreatmentTakenDown() {
+// In place of text the server holds back (clinicalguard/api/taken_down.py).
+export function TakenDown({ pages }: { pages?: string | null }) {
   return (
     <p className="text-sm leading-relaxed text-neutral-800">
-      The treatment on this page was wrong, so it has been taken down while a doctor checks it.
+      Not shown here. Read it in the guideline, {pages}.{" "}
+      <a href="https://health.gov.ng/hospital-services-policy/" target="_blank" rel="noreferrer" className="text-brand-700 underline decoration-neutral-300 underline-offset-2 hover:decoration-brand-700">
+        Find it on the Ministry of Health site
+      </a>
     </p>
   );
 }

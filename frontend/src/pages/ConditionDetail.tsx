@@ -3,7 +3,7 @@ import { encodeConditions } from "../selection";
 import { api } from "../api/client";
 import { useFetch } from "../useFetch";
 import { PageContainer, Spinner, ErrorBox, SectionCard } from "../components/ui";
-import { GapsNotice, TreatmentTakenDown } from "../components/GuidelineNotice";
+import { GapsNotice, TakenDown } from "../components/GuidelineNotice";
 
 function List({ items }: { items: string[] }) {
   if (items.length === 0) return <p className="text-sm text-slate-500">None recorded.</p>;
@@ -52,12 +52,14 @@ export function ConditionDetail() {
             <SectionCard title={`Findings (${data.counts.findings})`}>
               <List items={data.findings.map((f) => f.subtype ? `${f.text}  —  ${f.subtype}` : f.text)} />
             </SectionCard>
-            <SectionCard title={`Investigations (${data.counts.investigations})`}>
-              <List items={data.investigations.map((i) => i.text)} />
+            <SectionCard title={data.investigations_taken_down ? "Investigations" : `Investigations (${data.counts.investigations})`}>
+              {data.investigations_taken_down
+                ? <TakenDown pages={data.book_pages} />
+                : <List items={data.investigations.map((i) => i.text)} />}
             </SectionCard>
             <SectionCard title={data.treatment_taken_down ? "Treatments" : `Treatments (${data.counts.treatments})`}>
               {data.treatment_taken_down
-                ? <TreatmentTakenDown />
+                ? <TakenDown pages={data.book_pages} />
                 : <List items={data.treatments.map((t) => t.notes || t.drug_name || t.treatment_type)} />}
             </SectionCard>
             <SectionCard title={`Differentials (${data.counts.differentials})`}>

@@ -8,7 +8,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from clinicalguard.api.deps import get_db
-from clinicalguard.api.taken_down import is_taken_down
+from clinicalguard.api.taken_down import book_pages, investigations_taken_down, is_taken_down
 from clinicalguard.db.models import (
     Condition,
     ConditionAdverseReaction,
@@ -102,11 +102,16 @@ def get_subtypes(condition_id: int, db: Session = Depends(get_db)):
     return _subtypes_cache[condition_id]
 
 
-def _without_taken_down_treatment(material: dict) -> dict:
-    material["treatment_taken_down"] = is_taken_down(material["condition"]["name"])
+def _without_taken_down_text(material: dict) -> dict:
+    name = material["condition"]["name"]
+    material["treatment_taken_down"] = is_taken_down(name)
+    material["investigations_taken_down"] = investigations_taken_down(name)
+    material["book_pages"] = book_pages(name)
     if material["treatment_taken_down"]:
         material["treatments_pool"]["by_type"] = {}
         material["safety_signals"]["adverse_reactions_from_nstg"] = []
+    if material["investigations_taken_down"]:
+        material["investigations_pool"]["items"] = []
     return material
 
 
@@ -129,7 +134,7 @@ def get_source_material(
         return _source_material_cache[key]
     _require_condition(condition_id, db)
     try:
-        _source_material_cache[key] = _without_taken_down_treatment(extract_skeleton(condition_id, subtype, db))
+        _source_material_cache[key] = _without_taken_down_text(extract_skeleton(condition_id, subtype, db))
         return _source_material_cache[key]
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
@@ -151,11 +156,16 @@ def get_condition_details(condition_id: int, db: Session = Depends(get_db)):
     taken_down = is_taken_down(condition.name)
     if taken_down:
         treatments, adverse = [], []
+    no_investigations = investigations_taken_down(condition.name)
+    if no_investigations:
+        investigations = []
 
     return {
         "id": condition.id,
         "name": condition.name,
         "treatment_taken_down": taken_down,
+        "investigations_taken_down": no_investigations,
+        "book_pages": book_pages(condition.name),
         "introduction": condition.introduction,
         "category": condition.category,
         "is_emergency": condition.is_emergency,

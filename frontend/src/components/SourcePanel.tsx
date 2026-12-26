@@ -137,7 +137,7 @@ export function SourcePanel({ data, loading, error, openSections = [], resetKey 
             </Collapsible>
 
             <Collapsible title="Treatments" count={data.treatment_taken_down ? undefined : Object.values(data.treatments_pool.by_type).flat().length} defaultOpen={data.treatment_taken_down || isOpen("treatments")}>
-              {data.treatment_taken_down ? <TakenDown pages={data.book_pages} /> : Object.keys(data.treatments_pool.by_type).length === 0 ? (
+              {data.treatment_taken_down ? <TakenDown pages={data.book_pages} misprint={data.dose_may_be_misprinted} /> : Object.keys(data.treatments_pool.by_type).length === 0 ? (
                 <p className="text-slate-500">None recorded.</p>
               ) : (
                 Object.entries(data.treatments_pool.by_type).map(([type, items]) => (

@@ -8,7 +8,12 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from clinicalguard.api.deps import get_db
-from clinicalguard.api.taken_down import book_pages, investigations_taken_down, is_taken_down
+from clinicalguard.api.taken_down import (
+    book_pages,
+    dose_may_be_misprinted,
+    investigations_taken_down,
+    is_taken_down,
+)
 from clinicalguard.db.models import (
     Condition,
     ConditionAdverseReaction,
@@ -106,6 +111,7 @@ def _without_taken_down_text(material: dict) -> dict:
     name = material["condition"]["name"]
     material["treatment_taken_down"] = is_taken_down(name)
     material["investigations_taken_down"] = investigations_taken_down(name)
+    material["dose_may_be_misprinted"] = dose_may_be_misprinted(name)
     material["book_pages"] = book_pages(name)
     if material["treatment_taken_down"]:
         material["treatments_pool"]["by_type"] = {}
@@ -169,6 +175,7 @@ def get_condition_details(condition_id: int, db: Session = Depends(get_db)):
         "name": condition.name,
         "treatment_taken_down": taken_down,
         "investigations_taken_down": no_investigations,
+        "dose_may_be_misprinted": dose_may_be_misprinted(condition.name),
         "book_pages": book_pages(condition.name),
         "introduction": condition.introduction,
         "category": condition.category,

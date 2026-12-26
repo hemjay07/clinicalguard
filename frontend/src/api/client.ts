@@ -83,7 +83,9 @@ function limited<T>(path: string, init: RequestInit): Promise<T> {
 // stale-while-revalidate: anything cached in the last week renders instantly
 // — including across a Render cold start — while a background refresh keeps
 // the copy current for the next visit.
-const CACHE_PREFIX = "cg_api_v2:";
+// Raise the number whenever a page is taken down or held back, so a browser asks
+// again instead of showing the copy it kept (v3: the twelve doubtful doses).
+const CACHE_PREFIX = "cg_api_v3:";
 const FRESH_TTL_MS = 30 * 60 * 1000;
 const STALE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -95,9 +97,10 @@ function cacheStore(path: string, data: unknown): void {
   }
 }
 
-// A copy without the mark was saved before the server could hold back a wrong
-// treatment, so it may still contain one. Ask again instead of showing it.
-const saysIfTakenDown = (d: { treatment_taken_down?: boolean }) => d.treatment_taken_down !== undefined;
+// A copy without the mark was saved before the server could hold back a treatment
+// with a doubtful dose, so it may still contain one. Ask again instead of showing it.
+// The mark is the newest one, so a copy older than any of them is refused too.
+const saysIfTakenDown = (d: { dose_may_be_misprinted?: boolean }) => d.dose_may_be_misprinted !== undefined;
 
 async function cachedRequest<T>(path: string, usable: (data: T) => boolean = () => true): Promise<T> {
   let entry: { at: number; data: T } | null = null;

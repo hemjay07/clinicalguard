@@ -59,7 +59,7 @@ export function ConditionDetail() {
             </SectionCard>
             <SectionCard title={data.treatment_taken_down ? "Treatments" : `Treatments (${data.counts.treatments})`}>
               {data.treatment_taken_down
-                ? <TakenDown pages={data.book_pages} />
+                ? <TakenDown pages={data.book_pages} misprint={data.dose_may_be_misprinted} />
                 : <List items={data.treatments.map((t) => t.notes || t.drug_name || t.treatment_type)} />}
             </SectionCard>
             <SectionCard title={`Differentials (${data.counts.differentials})`}>

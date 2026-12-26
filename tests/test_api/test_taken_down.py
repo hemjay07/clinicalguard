@@ -2,6 +2,7 @@
 
 import pytest
 
+from clinicalguard.api import taken_down
 from clinicalguard.api.routers import conditions
 from clinicalguard.db.models import (
     Condition,
@@ -62,6 +63,7 @@ def test_the_reader_is_sent_to_the_book(client, add_condition, name, pages, page
     r = client.get(f"/api/v1/conditions/{cid}/{page}")
     assert name in r.text
     assert r.json()["book_pages"] == pages
+    assert r.json()["dose_may_be_misprinted"] is False
 
 
 @pytest.mark.parametrize("name, held_back", [("Neonatal Sepsis", True), ("Ectopic Pregnancy", False)])
@@ -73,11 +75,57 @@ def test_only_the_sepsis_investigations_are_held_back(client, add_condition, nam
     assert (INVESTIGATION in r.text) is not held_back
 
 
+# Spelled as in the guideline data that is loaded.
+MISPRINTED = [
+    ("Acute Coronary Syndrome", "pages 2 to 4 (29 to 31 in the PDF)"),
+    ("Amoebiasis", "pages 131 to 132 (158 to 159 in the PDF)"),
+    ("Antiphospholipid Syndrome", "pages 318 to 319 (345 to 346 in the PDF)"),
+    ("Bipolar Disorders", "pages 278 to 279 (305 to 306 in the PDF)"),
+    ("Carcinoma of the Prostate", "pages 181 to 182 (208 to 209 in the PDF)"),
+    ("Cellulitis", "pages 59 to 60 (86 to 87 in the PDF)"),
+    ("Chronic Stable Angina (Angina Pectoris)", "pages 9 to 10 (36 to 37 in the PDF)"),
+    ("Food Poisoning", "pages 223 to 224 (250 to 251 in the PDF)"),
+    ("Ophthalmia Neonatorum", "pages 125 to 126 (152 to 153 in the PDF)"),
+    ("Schizophrenia", "pages 284 to 286 (311 to 313 in the PDF)"),
+    ("Seizures/Epilepsies", "pages 43 to 45 (70 to 72 in the PDF)"),
+    ("Systemic Lupus Erythematosus", "page 333 (360 in the PDF)"),
+]
+
+
+@pytest.mark.parametrize("name, pages", MISPRINTED)
+@pytest.mark.parametrize("page", ["details", "source-material"])
+def test_a_treatment_with_a_doubtful_dose_is_not_sent(client, add_condition, name, pages, page):  # noqa: F811
+    cid = add_condition(900006, name)
+    r = client.get(f"/api/v1/conditions/{cid}/{page}")
+    assert r.status_code == 200
+    assert r.json()["treatment_taken_down"] is True
+    assert r.json()["dose_may_be_misprinted"] is True
+    assert r.json()["book_pages"] == pages
+    assert DOSE not in r.text
+    assert CAUTION not in r.text
+    assert FINDING in r.text
+    assert INVESTIGATION in r.text
+
+
+def test_the_two_reasons_are_never_mixed():
+    assert not taken_down.TREATMENT_TAKEN_DOWN.keys() & taken_down.DOSE_MAY_BE_MISPRINTED.keys()
+    assert taken_down.DOSE_MAY_BE_MISPRINTED == {name.lower(): pages for name, pages in MISPRINTED}
+    assert not taken_down.dose_may_be_misprinted("Neonatal Sepsis")
+    assert not taken_down.dose_may_be_misprinted("Ectopic Pregnancy")
+
+
+@pytest.mark.parametrize("name", ["Coronary Artery Disease", "Poliomyelitis", "Benign Prostatic Hyperplasia"])
+def test_neighbouring_names_are_left_alone(name):
+    assert not taken_down.is_taken_down(name)
+    assert taken_down.book_pages(name) is None
+
+
 @pytest.mark.parametrize("page", ["details", "source-material"])
 def test_other_treatments_are_still_sent(client, add_condition, page):  # noqa: F811
     cid = add_condition(900002, "Sepsis of another kind")
     r = client.get(f"/api/v1/conditions/{cid}/{page}")
     assert r.json()["treatment_taken_down"] is False
+    assert r.json()["dose_may_be_misprinted"] is False
     assert r.json()["investigations_taken_down"] is False
     assert r.json()["book_pages"] is None
     assert INVESTIGATION in r.text

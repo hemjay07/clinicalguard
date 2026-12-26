@@ -1,6 +1,8 @@
 // The ClinicalGuard mark (round 5, C1b): the C of ClinicalGuard as an open ring, and the proofreader's caret,
 // in red, caught in its gap. The answer has a gap; ClinicalGuard marks it. With `animate`, the ring draws
 // itself leaving the gap, then the caret slides in (index.css, .cg-mark-anim); reduced motion shows it whole.
+import { recall, remember } from "../storage";
+
 export const MARK_RING = "M41.0 19.5 A18 18 0 1 0 41.0 44.5";
 export const MARK_CARET = "M56 21.5 L44 32 L56 42.5";
 
@@ -20,8 +22,8 @@ export function Mark({ size = 22, className = "", caret = "var(--cg-missed)", an
 let drawn: boolean | null = null;
 export function drawMarkOnce(pathname: string): boolean {
   if (drawn === null) {
-    drawn = pathname === "/" && !sessionStorage.getItem("cg_mark_drawn");
-    if (drawn) sessionStorage.setItem("cg_mark_drawn", "1");
+    drawn = pathname === "/" && !recall("session", "cg_mark_drawn");
+    if (drawn) remember("session", "cg_mark_drawn", "1");
   }
   return drawn;
 }

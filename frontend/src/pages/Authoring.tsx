@@ -3,7 +3,7 @@
 // Both read/write the same state, so edits in either stay in sync. The right
 // sidebar toggles between NSTG source material and a live case preview.
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams, useNavigate, useParams, Link } from "react-router-dom";
 import { api, ApiError } from "../api/client";
 import { useFetch } from "../useFetch";
@@ -14,13 +14,20 @@ import { GuidedFlow } from "../components/GuidedFlow";
 import { CasePreview } from "../components/CasePreview";
 import { NoteLink } from "../components/FeedbackNote";
 import {
-  mintDraftId, writeBuffer, readBuffer, dropBuffer, bufferIsAhead,
+  mintDraftId, writeBuffer, readBuffer, dropBuffer, localCopy, typedId, resumeFailed,
+  writeEditBuffer, readEditBuffer, readStaleEditBuffer, dropEditBuffer,
 } from "../drafts";
+import { tidy, caseAsForm, sameForm, resolveDraft } from "../versions";
+import { recall, remember } from "../storage";
+import { TwoVersions } from "../components/TwoVersions";
+import { saveLabels } from "../saveState";
+import { saveQueue } from "../saveQueue";
+import type { SaveKind } from "../saveState";
 import { useAuth } from "../AuthContext";
 import { decodeConditions } from "../selection";
 import {
-  EMPTY, toPayload, fromExpectedResponse, isBlank, mergeDraft,
-  normaliseForm, requiredIssues,
+  EMPTY, toPayload, isBlank,
+  normaliseForm, requiredIssues, submitHeading,
 } from "../caseForm";
 import type { FormState, ValidationIssue } from "../caseForm";
 import { screenById, FLOW_STEPS, isValidFlowParam, stepIndexForScreen, groupScreens, bundleScreens, PHASES, phaseSteps, stepFilled, stepTitle } from "../flow";
@@ -30,6 +37,24 @@ import type { SourceMaterial, ConditionRef, EvalCaseDetail } from "../types";
 import { CADRES } from "../types";
 import { getAuthorView, setAuthorView, subscribeAuthorView } from "../authorView";
 import type { ViewMode } from "../authorView";
+
+// The server's own copy, when it refused to write over one we had not seen.
+const conflictIn = <T,>(e: unknown): T | undefined => (e as { detail?: { conflict?: T } | null }).detail?.conflict;
+
+// Set when the server refused a draft for being too long, or one too many
+// (routers/drafts.py). Its message is shown as it is.
+interface Refusal { limit: "size" | "count"; message: string }
+const refusalIn = (e: unknown): Refusal | null => {
+  const d = (e as { detail?: { limit?: Refusal["limit"]; errors?: string[] } | null }).detail;
+  return d?.limit && d.errors?.[0] ? { limit: d.limit, message: d.errors[0] } : null;
+};
+
+// No answer to a submit does not mean no case: the reply may be what was lost,
+// and then the draft is gone too.
+const NO_ANSWER =
+  "No answer came back. Your case may already be in. Press Submit again before you change anything: it will not be filed twice.";
+const NO_ANSWER_EDIT = "No answer came back. Your changes may already be in. Press Submit again.";
+const unanswered = (e: unknown): boolean => (e as { status?: number }).status === undefined;
 
 interface SourceEntry { ref: ConditionRef; data: SourceMaterial }
 
@@ -133,17 +158,20 @@ export function Authoring() {
     () => (editCaseId ? api.evalCase(editCaseId) : Promise.resolve(null)),
     [editCaseId]
   );
+  // The case as someone saved it after this page opened it (see submitEdit).
+  const [newerCase, setNewerCase] = useState<EvalCaseDetail | null>(null);
+  const caseData = newerCase ?? editCase.data;
 
   const refs: ConditionRef[] = useMemo(() => {
     if (isEdit) {
-      const conds = editCase.data?.expected_response?.conditions ?? [];
+      const conds = caseData?.expected_response?.conditions ?? [];
       return conds.map((c: { condition_id: number; subtype: string | null }) => ({
         condition_id: c.condition_id,
         subtype: c.subtype ?? null,
       }));
     }
     return decodeConditions(searchParams.get("conditions"));
-  }, [isEdit, editCase.data, searchParams]);
+  }, [isEdit, caseData, searchParams]);
   // Keys the source-material fetch only. Draft identity is the draft id now
   // (ADR-034), so two cases about the same condition are two drafts.
   const slug = useMemo(
@@ -155,27 +183,74 @@ export function Authoring() {
   // response that lands after one — writes to the same row rather than
   // spawning a second draft.
   const draftParam = searchParams.get("draft");
-  const [draftId] = useState<string>(() => draftParam || mintDraftId());
+  const [draftId, setDraftId] = useState<string>(() => draftParam || mintDraftId());
+  // Whether this visit was asked for a specific existing draft. Captured once,
+  // because the id goes into the address below whether or not it was there.
+  const [resuming] = useState<boolean>(() => !!draftParam);
 
   const sources = useFetch<SourceEntry[]>(
     () => Promise.all(refs.map((r) => api.sourceMaterial(r.condition_id, r.subtype).then((data) => ({ ref: r, data })))),
     [slug]
   );
 
-  const [form, setForm] = useState<FormState>(EMPTY);
+  // A resumed draft starts from anything typed last time before it had loaded.
+  const [form, setForm] = useState<FormState>(() => {
+    const typed = resuming ? readBuffer(typedId(draftId), user?.id) : null;
+    return typed ? { ...EMPTY, ...typed.state } : EMPTY;
+  });
+  const local = useMemo(() => localCopy(draftId, user?.id), [draftId, user?.id]);
+  const formRef = useRef(form);
+  formRef.current = form;
   const [savedAt, setSavedAt] = useState<string | null>(null);
-  const [saveKind, setSaveKind] = useState<"none" | "auto" | "submitted">("none");
+  const [saveKind, setSaveKind] = useState<SaveKind>("none");
+  // A draft we were asked to resume but know nothing about: see the effect below.
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadTry, setLoadTry] = useState(0);
+  // Bumped when the network comes back, to push a device-only draft up.
+  const [retryTick, setRetryTick] = useState(0);
   const [loadedDraftAt, setLoadedDraftAt] = useState<string | null>(null);
   const [issues, setIssues] = useState<ValidationIssue[]>([]);
   const [submitting, setSubmitting] = useState(false);
-  const [showPanel, setShowPanel] = useState(() => sessionStorage.getItem("cg_show_source") !== "0");
+  const sendingRef = useRef(false);
+  const [showPanel, setShowPanel] = useState(() => recall("session", "cg_show_source") !== "0");
   const [mobileOpen, setMobileOpen] = useState(false);
   const [activeTab, setActiveTab] = useState(0);
   const [loadedDraft, setLoadedDraft] = useState(false);
+  // Draft saves are sent one at a time. latestRef names what is on screen now,
+  // so a late reply about older text cannot discard the copy of newer text.
+  const [queue] = useState(saveQueue);
+  const latestRef = useRef("");
+  const aliveRef = useRef(true);
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => { aliveRef.current = false; };
+  }, []);
+  // The server version the form is built on, what that version says, and the
+  // saves sent since that have had no answer.
+  const baseRef = useRef<string | null>(null);
+  const ackRef = useRef<FormState | null>(null);
+  const sentRef = useRef<FormState[]>([]);
+  // A submit went out and no draft has been saved since, so the case may be in.
+  const postedRef = useRef(false);
+  // Two versions of a draft, waiting for the doctor: nothing is saved meanwhile.
+  const [conflict, setConflict] = useState<{ other: FormState; at: string | null; copyId: string } | null>(null);
+  const conflictRef = useRef(false);
+  const [choosing, setChoosing] = useState(false);
+  const [choiceFailed, setChoiceFailed] = useState<boolean | string>(false);
+  const [refusal, setRefusal] = useState<Refusal | null>(null);
+  // Unsubmitted edits to a case that has since been saved elsewhere.
+  const [oldEdits, setOldEdits] = useState<FormState | null>(null);
+  // Those edits, when they were on screen as the news came: storage may have refused them.
+  const refusedRef = useRef<FormState | null>(null);
+
+  const holdConflict = (other: FormState, at: string | null) => {
+    conflictRef.current = true;
+    setConflict({ other, at, copyId: mintDraftId() });
+  };
   const [sidebarTab, setSidebarTab] = useState<"source" | "preview">(() =>
-    sessionStorage.getItem("cg_sidebar_tab") === "preview" ? "preview" : "source");
+    recall("session", "cg_sidebar_tab") === "preview" ? "preview" : "source");
   const [view, setView] = useState<ViewMode>(getAuthorView);
-  const [introSeen, setIntroSeen] = useState(() => !!localStorage.getItem(INTRO_KEY));
+  const [introSeen, setIntroSeen] = useState(() => !!recall("local", INTRO_KEY));
 
   // The switch also lives in the nav hamburger on a phone (see authorView.ts).
   useEffect(() => subscribeAuthorView(setView), []);
@@ -197,8 +272,8 @@ export function Authoring() {
 
   const setViewMode = (v: ViewMode) => { setView(v); setAuthorView(v); };
 
-  useEffect(() => { sessionStorage.setItem("cg_show_source", showPanel ? "1" : "0"); }, [showPanel]);
-  useEffect(() => { sessionStorage.setItem("cg_sidebar_tab", sidebarTab); }, [sidebarTab]);
+  useEffect(() => { remember("session", "cg_show_source", showPanel ? "1" : "0"); }, [showPanel]);
+  useEffect(() => { remember("session", "cg_sidebar_tab", sidebarTab); }, [sidebarTab]);
 
   // One analytics tag per internal screen id, so drop-off is measurable per
   // question rather than per page. A no-op wherever Clarity isn't loaded.
@@ -207,88 +282,131 @@ export function Authoring() {
     window.clarity?.("set", "cg_screen", screenId);
   }, [screenId, view]);
 
-  // Edit mode: seed the form from the fetched case once it arrives. No draft
-  // persistence — the server copy is the source of truth, not localStorage.
+  // Which version of the case the edits below are being made to. A buffer
+  // stamped with a different one came from a copy the server has since moved
+  // past, so it is not restored.
+  const editBase = caseData ? (caseData.updated_at ?? caseData.submitted_at ?? "") : "";
+
+  // Edit mode: seed the form from the fetched case once it arrives — or from
+  // unsubmitted edits to this same version, kept on this device. Until 26 Dec
+  // 2026 nothing was kept: a reload, a closed tab or a crash during an edit
+  // threw the changes away while the header said "No unsaved changes".
   useEffect(() => {
     if (!isEdit) return;
-    if (!editCase.data) return;
-    setForm(normaliseForm(fromExpectedResponse(editCase.data)));
+    if (!caseData) return;
+    const server = caseAsForm(caseData);
+    const buffered = editCaseId !== null ? readEditBuffer(editCaseId, editBase) : null;
+    const stale = !buffered && editCaseId !== null ? readStaleEditBuffer(editCaseId, editBase) ?? refusedRef.current : null;
+    setForm(buffered ? normaliseForm(buffered) : server);
+    if (buffered) setSaveKind("edits");
     setActiveTab(0);
+    // Until the doctor picks, the edit buffer is left exactly as it is.
+    if (stale && !sameForm(tidy(stale), server)) setOldEdits(tidy(stale));
+    else setLoadedDraft(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isEdit, editCase.data]);
+  }, [isEdit, caseData]);
 
-  // Create mode: resume the draft, server first (ADR-034). The local buffer is
-  // consulted only when it is genuinely ahead — i.e. the tab died between a
-  // keystroke and its debounced PUT. Otherwise the server copy wins, which is
-  // what lets an edit made on another device be authoritative here.
+  // Keep every edit to a submitted case on this device until it is submitted.
+  useEffect(() => {
+    if (!isEdit || !loadedDraft || editCaseId === null || !caseData || !editBase) return;
+    if (sameForm(form, caseAsForm(caseData))) {
+      dropEditBuffer(editCaseId);
+      if (saveKind === "edits" || saveKind === "unsaved") setSaveKind("none");
+      return;
+    }
+    const held = writeEditBuffer(editCaseId, form, editBase) !== null;
+    setSaveKind(held ? "edits" : "unsaved");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form, isEdit, loadedDraft, editBase]);
+
+  // Create mode: resume the draft, server first (ADR-034). A local buffer that
+  // differs is used only when it was typed over the version the server still
+  // holds; otherwise both are kept and the author picks (versions.ts).
   useEffect(() => {
     if (isEdit) return;
     let cancelled = false;
 
     (async () => {
-      let serverState: FormState | null = null;
-      let serverUpdatedAt: string | null = null;
+      let server: { state: object; at: string } | null = null;
+      let listFailed = false;
       try {
         const rows = await api.listDrafts();
-        const mine = rows.find((r) => r.id === draftId);
-        if (mine) {
-          serverState = mine.form_state as unknown as FormState;
-          serverUpdatedAt = mine.updated_at;
-        }
+        const row = rows.find((r) => r.id === draftId);
+        if (row) server = { state: row.form_state, at: row.updated_at };
       } catch {
         // Offline or signed out: fall back to whatever the buffer holds.
+        listFailed = true;
       }
       if (cancelled) return;
 
-      const buf = readBuffer(draftId);
-      const useBuffer = bufferIsAhead(draftId, serverUpdatedAt);
-      const source = useBuffer ? buf?.state ?? null : serverState ?? buf?.state ?? null;
-      const savedStamp = useBuffer ? buf?.savedAt ?? null : serverUpdatedAt ?? buf?.savedAt ?? null;
-
-      const base = source ? { ...EMPTY, ...source } : { ...EMPTY };
-      // Drafts saved before v1.3.1 carried tiered escalation, merge into the flat field.
-      const legacy = source as (FormState & { esc_required?: string; esc_expected?: string }) | null;
-      if (legacy && !base.escalation && (legacy.esc_required || legacy.esc_expected)) {
-        base.escalation = [legacy.esc_required, legacy.esc_expected].filter(Boolean).join("\n");
+      const buf = local.read();
+      // Asked for a draft we could not read and have no local copy of: show
+      // that, and write nothing. Opening an empty form here let the first word
+      // typed overwrite the whole draft on the next autosave, and the server
+      // keeps no older copy.
+      if (resumeFailed({ resuming, listFailed, hasBuffer: !!buf })) {
+        setLoadFailed(true);
+        return;
       }
+      setLoadFailed(false);
+      // Fetching is asynchronous and on a cold backend can take most of a
+      // minute, so whatever is in the form by now is the author's own typing.
+      const typed = formRef.current;
+      const result = resolveDraft({ server, listFailed, buf, typed });
+      const onServer = !!server && sameForm(result.form, tidy(server.state));
+      baseRef.current = result.base;
+      ackRef.current = server ? tidy(server.state) : null;
+      sentRef.current = (buf?.sent ?? []).map(tidy);
+      formRef.current = result.form;
+      setForm(result.form);
+      if (result.other) holdConflict(result.other, result.base);
 
-      // Never overwrite typing. Fetching the draft is asynchronous, and on a
-      // cold backend it can take most of a minute — long enough for an author
-      // to have written a paragraph by the time it lands. Seeding the form
-      // unconditionally erased exactly that work, which is the failure this
-      // whole feature exists to prevent. If they have already started, their
-      // text stands and the autosave below pushes it up over the draft.
-      let seeded = true;
-      setForm((current) => {
-        if (isBlank(current)) return normaliseForm(base);
-        // They typed while it was loading. Keep both: the draft underneath,
-        // their words on top, field by field.
-        seeded = false;
-        return normaliseForm(mergeDraft(base, current));
-      });
-      if (seeded) {
-        setSavedAt(savedStamp);
-        setSaveKind(source ? "auto" : "none");
-        setLoadedDraftAt(source && !isBlank(base) ? savedStamp : null);
+      // Store the outcome before dropping what it was made from. While two
+      // versions wait, no base: a reload must ask again.
+      const screen = buf?.screen ?? screenId;
+      if (onServer && !result.other) local.drop();
+      else if (!isBlank(result.form)) {
+        local.write(result.form, screen, refs, result.other ? null : result.base, sentRef.current);
       }
+      dropBuffer(typedId(draftId), user?.id);
+
+      const stamp = server?.at ?? buf?.savedAt ?? null;
+      setSavedAt(stamp);
+      setSaveKind(onServer ? "auto" : isBlank(result.form) ? "none" : "local");
+      setLoadedDraftAt(resuming && (server || buf) && !isBlank(result.form) ? stamp : null);
       setLoadedDraft(true);
       setActiveTab(0);
-
-      // The buffer has served its purpose the moment the server is level with
-      // it; push a crash-recovered form up rather than leaving it stranded.
-      if (useBuffer && buf && !isBlank(base)) {
-        try {
-          await api.saveDraft(draftId, { condition_ids: refs, form_state: base, screen_id: buf.screen ?? null });
-          dropBuffer(draftId);
-        } catch { /* the debounced autosave below will retry */ }
-      } else {
-        dropBuffer(draftId);
-      }
     })();
 
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isEdit, draftId, slug]);
+  }, [isEdit, draftId, slug, loadTry]);
+
+  // The draft id belongs in the address from the start, not only once a save
+  // has succeeded. A doctor who starts a case on a dead connection and reloads
+  // used to come back to a brand-new id, with the text they wrote left in this
+  // browser under an id nothing links to. Checked on every address change: a
+  // jump to another screen can be built from the address as it was before.
+  useEffect(() => {
+    if (isEdit || searchParams.get("draft") === draftId) return;
+    setSearchParams((prev) => {
+      const p = new URLSearchParams(prev);
+      p.set("draft", draftId);
+      return p;
+    }, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isEdit, draftId, searchParams]);
+
+  // A draft held only in this browser is retried when the connection comes
+  // back, and every 15 seconds, rather than waiting for the next keystroke. One
+  // that is too long would only be refused again, so it waits for a change.
+  useEffect(() => {
+    if ((saveKind !== "local" && saveKind !== "unsaved") || refusal?.limit === "size") return;
+    const bump = () => setRetryTick((n) => n + 1);
+    window.addEventListener("online", bump);
+    const iv = window.setInterval(bump, 15000);
+    return () => { window.removeEventListener("online", bump); window.clearInterval(iv); };
+  }, [saveKind, refusal?.limit]);
 
   // Autosave: buffer immediately, PUT on a debounce.
   //
@@ -297,46 +415,151 @@ export function Authoring() {
   // backing out created a draft the author never started, and made the header
   // claim "Saved" with nothing typed. The server repeats the check.
   useEffect(() => {
-    if (isEdit || !loadedDraft) return;
+    if (isEdit) return;
+    if (!loadedDraft) {
+      // Kept from the first key, while the server is still waking. For a resumed
+      // draft under its own name: a part of it must not pass for the whole.
+      if (!isBlank(form)) writeBuffer(resuming ? typedId(draftId) : draftId, form, screenId, user?.id, undefined, undefined, resuming ? undefined : refs);
+      return;
+    }
+    if (conflictRef.current) return;
     if (isBlank(form)) {
-      dropBuffer(draftId);
+      queue.cancel();
+      latestRef.current = "";
+      local.drop();
       setSavedAt(null);
       setSaveKind("none");
+      setRefusal(null);
       return;
     }
 
     // Synchronous, so a crash in the next second loses nothing.
-    writeBuffer(draftId, form, screenId);
+    const held = local.write(form, screenId, refs, baseRef.current, sentRef.current);
+    const sent = JSON.stringify([form, screenId]);
+    latestRef.current = sent;
+    // "Saved" is about these words, so it goes as soon as they are not the ones the server has.
+    if (saveKind === "auto" && !(ackRef.current && sameForm(ackRef.current, form))) setSaveKind("none");
 
     const t = setTimeout(async () => {
       try {
-        const saved = await api.saveDraft(draftId, {
-          condition_ids: refs,
-          form_state: form,
-          screen_id: screenId,
-        });
+        const saved = await queue.push(() => sendDraft(form, screenId));
+        if (!saved || !aliveRef.current) return;
+        if (latestRef.current !== sent) {
+          // Newer words are waiting; record what they were typed over.
+          local.patch({ base: saved.updated_at, sent: [] });
+          return;
+        }
         setSavedAt(saved.updated_at);
         setSaveKind("auto");
+        setRefusal(null);
         // Server is level with the buffer, so the buffer has done its job.
-        dropBuffer(draftId);
-        // A draft that exists server-side belongs in the URL, so a reload or a
-        // shared link resumes it rather than starting a second one.
-        if (!searchParams.get("draft")) {
-          setSearchParams((prev) => {
-            const p = new URLSearchParams(prev);
-            p.set("draft", draftId);
-            return p;
-          }, { replace: true });
+        local.drop();
+      } catch (e) {
+        // The buffer still holds it (unless storage refused), and it is in the
+        // address, so a reload finds it. Say so plainly rather than claiming it
+        // is saved, and let the retry effect above try again without waiting
+        // for a keystroke.
+        const limit = refusalIn(e);
+        if (limit) {
+          // The server does not have this one, so it is not kept a second time.
+          sentRef.current = sentRef.current.filter((s) => s !== form);
+          local.patch({ sent: sentRef.current });
         }
-      } catch {
-        // Buffer still holds it; the next edit retries.
-        setSaveKind("auto");
+        if (!latestRef.current) return;
+        setRefusal(limit);
+        setSaveKind(held ? "local" : "unsaved");
       }
     }, 1500);
 
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [form, screenId, loadedDraft]);
+  }, [form, screenId, loadedDraft, retryTick, conflict]);
+
+  // The server refuses to write over, or submit past, a version we have not
+  // seen, and sends it back. True if that version is our own words, or says what
+  // we last knew it said: the request can go again. Otherwise the doctor is asked.
+  function seenBefore(theirs: { form_state: object; updated_at: string }): boolean {
+    const other = tidy(theirs.form_state);
+    const known = [formRef.current, ...sentRef.current, ...(ackRef.current ? [ackRef.current] : [])];
+    if (known.some((k) => sameForm(k, other))) {
+      baseRef.current = theirs.updated_at;
+      return true;
+    }
+    if (aliveRef.current) holdConflict(other, theirs.updated_at);
+    return false;
+  }
+
+  // One save, run inside the queue.
+  async function sendDraft(state: FormState, screen: string) {
+    // Never send after leaving the page: the sign-in may have changed.
+    if (!aliveRef.current || conflictRef.current) return undefined;
+    // The server has these very words, as a draft or, if a submit's reply was
+    // lost, as a case. Sending them again would bring the draft of that case back.
+    if (postedRef.current && baseRef.current && ackRef.current && !sentRef.current.length && sameForm(ackRef.current, state)) {
+      return { updated_at: baseRef.current };
+    }
+    const put = () => api.saveDraft(draftId, {
+      condition_ids: refs, form_state: state, screen_id: screen, base_updated_at: baseRef.current,
+    });
+    // Each text once, and none while the browser says it is offline: retries
+    // must not push out the one save that did land with its reply lost.
+    if (globalThis.navigator?.onLine !== false) {
+      sentRef.current = [...sentRef.current.filter((s) => !sameForm(s, state)), state].slice(-5);
+    }
+    local.patch({ sent: sentRef.current });
+    let saved;
+    try {
+      saved = await put();
+    } catch (e) {
+      // Another author's draft: the phone changed hands and the address still
+      // names it. Carry on under an id of our own.
+      if ((e as { status?: number }).status === 404 && aliveRef.current) {
+        const fresh = mintDraftId();
+        writeBuffer(fresh, formRef.current, screen, user?.id, null, [], refs);
+        local.drop();
+        setDraftId(fresh);
+        return undefined;
+      }
+      const theirs = conflictIn<{ form_state: object; updated_at: string }>(e);
+      if (!theirs) throw e;
+      if (!seenBefore(theirs)) return undefined;
+      saved = await put();
+    }
+    baseRef.current = saved.updated_at;
+    ackRef.current = state;
+    sentRef.current = [];
+    postedRef.current = false;
+    return saved;
+  }
+
+  // Two versions of a draft. The one not picked is saved as its own unfinished
+  // case first, so picking never throws words away.
+  async function choose(keepMine: boolean) {
+    if (!conflict || choosing) return;
+    const loser = keepMine ? conflict.other : formRef.current;
+    setChoosing(true);
+    setChoiceFailed(false);
+    try {
+      if (!isBlank(loser)) {
+        await api.saveDraft(conflict.copyId, { condition_ids: refs, form_state: loser, screen_id: screenId });
+      }
+    } catch (e) {
+      setChoiceFailed(refusalIn(e)?.message ?? true);
+      setChoosing(false);
+      return;
+    }
+    baseRef.current = conflict.at;
+    ackRef.current = conflict.other;
+    sentRef.current = [];
+    if (keepMine) local.write(formRef.current, screenId, refs, conflict.at);
+    else {
+      local.drop();
+      setForm(conflict.other);
+    }
+    conflictRef.current = false;
+    setConflict(null);
+    setChoosing(false);
+  }
 
   const set = (patch: Partial<FormState>) => setForm((prev) => ({ ...prev, ...patch }));
   const toggleArchetype = (value: string) =>
@@ -345,23 +568,22 @@ export function Authoring() {
   function discardDraft() {
     // The one destructive control on this page, always confirm.
     if (!window.confirm("Discard this draft and start fresh? Everything entered for this case will be cleared.")) return;
-    dropBuffer(draftId);
-    api.deleteDraft(draftId).catch(() => { /* the row is empty-formed below either way */ });
+    latestRef.current = "";
+    postedRef.current = false;
+    local.drop();
+    // After any save still on its way, or that save would bring the draft back.
+    // Refused if it was saved elsewhere since: that version stays in the list.
+    queue.after(() => api.deleteDraft(draftId, baseRef.current)).catch(() => { /* still in the unfinished list */ });
     setForm(EMPTY); setSavedAt(null); setSaveKind("none"); setLoadedDraftAt(null);
   }
 
   const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
   // Full detail lives in the tooltip; the visible indicator is just a dot and
   // a word — "is it saved?" is binary, the timestamp is noise mid-flow.
-  const saveIndicator =
-    saveKind === "auto" && savedAt ? `Auto-saved at ${fmtTime(savedAt)}`
-    : saveKind === "submitted" && savedAt ? `${isEdit ? "Saved" : "Submitted"} at ${fmtTime(savedAt)}`
-    : isEdit ? "No unsaved changes" : "Not yet saved";
-  const saveShort =
-    saveKind === "auto" ? "Saved"
-    : saveKind === "submitted" ? (isEdit ? "Saved" : "Submitted")
-    : isEdit ? "Saved" : "Not saved";
-  const saveDot = saveKind === "none" && !isEdit ? "bg-neutral-300" : "bg-brand-500";
+  const labels = saveLabels(saveKind, savedAt, isEdit, fmtTime);
+  const saveIndicator = refusal && saveKind === "local" ? refusal.message : labels.long;
+  const saveShort = labels.short;
+  const saveDot = labels.warn ? "bg-amber-500" : saveKind === "none" && !isEdit ? "bg-neutral-300" : "bg-brand-500";
 
   const names = useMemo(() => (sources.data ?? []).map((s) => s.data.condition.name), [sources.data]);
 
@@ -424,12 +646,43 @@ export function Authoring() {
       await api.setCadre(cadre.cadre, cadre.other);
       await refresh();
     }
-    localStorage.setItem(INTRO_KEY, "1");
+    remember("local", INTRO_KEY, "1");
     setIntroSeen(true);
     if (v !== view) setViewMode(v);
   }
 
+  // A new case. A draft saved elsewhere since this page last saw it is never
+  // submitted past: undefined means the doctor is being asked which to keep.
+  async function sendCase() {
+    if (!aliveRef.current || conflictRef.current) return undefined;
+    postedRef.current = true;
+    const post = () => api.createEvalCase({ ...payload, draft_updated_at: baseRef.current });
+    try {
+      return await post();
+    } catch (e) {
+      const theirs = conflictIn<{ form_state: object; updated_at: string }>(e);
+      if (!theirs) throw e;
+      return seenBefore(theirs) ? await post() : undefined;
+    }
+  }
+
+  // An edit. If the case was saved elsewhere since this page opened it, that
+  // version becomes the one on the page and these edits wait for a choice.
+  async function submitEdit(caseId: number) {
+    try {
+      return await api.updateEvalCase(caseId, { ...payload, base_updated_at: editBase });
+    } catch (e) {
+      const theirs = conflictIn<EvalCaseDetail>(e);
+      if (!theirs) throw e;
+      refusedRef.current = form;
+      setLoadedDraft(false);
+      setNewerCase(theirs);
+      return undefined;
+    }
+  }
+
   async function submit() {
+    if (sendingRef.current) return;
     // No client-side gating (v1.3.1 §4) except the four questions that must be
     // actively answered: the ask, when to call for help, provenance (ADR-033)
     // and harm (ADR-029). All are checked together (requiredIssues) so the author sees every remaining
@@ -443,27 +696,40 @@ export function Authoring() {
       return;
     }
     setIssues([]);
+    sendingRef.current = true;
     setSubmitting(true);
     try {
       if (isEdit && editCaseId) {
-        const updated = await api.updateEvalCase(editCaseId, payload);
+        const updated = await submitEdit(editCaseId);
+        if (!updated) return;
         setSaveKind("submitted"); setSavedAt(new Date().toISOString());
+        // Another tab's edits to this case may be in its place.
+        const kept = readEditBuffer(editCaseId, editBase);
+        if (kept && sameForm(kept, form)) dropEditBuffer(editCaseId);
         navigate(`/cases/${editCaseId}`, { state: { updated: true, warnings: updated.warnings } });
       } else {
-        const created = await api.createEvalCase(payload);
+        // After any save still on its way: it would look like another device's
+        // version, or land last and bring the draft back.
+        const created = await queue.after(sendCase);
+        if (!created) return;
+        aliveRef.current = false; // nor may one still waiting on its timer
         setSaveKind("submitted"); setSavedAt(new Date().toISOString());
-        dropBuffer(draftId);
+        queue.cancel();
+        local.drop();
         // Land the author on their own case, with a success banner (and any
         // server warnings) — not on an anonymous list.
         navigate(`/cases/${created.id}`, { state: { submitted: true, warnings: created.warnings } });
       }
     } catch (e) {
+      setRetryTick((n) => n + 1); // a save set aside for the submit goes after all
       if (e instanceof ApiError && e.detail && typeof e.detail === "object" && "errors" in (e.detail as any))
         setIssues(((e.detail as any).errors as string[]).map((m) => ({ message: m, screenId: null })));
+      else if (unanswered(e)) setIssues([{ message: isEdit ? NO_ANSWER_EDIT : NO_ANSWER, screenId: null, noAnswer: true }]);
       else setIssues([{ message: e instanceof Error ? e.message : "Submission failed." , screenId: null }]);
       if (view === "guided") goTo(REVIEW_SCREEN);
       else window.scrollTo({ top: 0, behavior: "smooth" });
     } finally {
+      sendingRef.current = false;
       setSubmitting(false);
     }
   }
@@ -479,6 +745,42 @@ export function Authoring() {
       <PageContainer>
         <ErrorBox message="You can only edit your own cases." />
         <Link to={`/cases/${editCaseId}`} className="cg-link mt-3 inline-block">← Back to case</Link>
+      </PageContainer>
+    );
+  }
+  if (conflict) {
+    return (
+      <TwoVersions
+        sentence="This case was changed in two places. Pick the one to go on with. The other stays in your unfinished cases."
+        first="Keep what I wrote here" second="Keep the other version"
+        onFirst={() => choose(true)} onSecond={() => choose(false)}
+        busy={choosing} failed={choiceFailed}
+      />
+    );
+  }
+  if (oldEdits) {
+    return (
+      <TwoVersions
+        sentence="You changed this case here, and it was also changed somewhere else. If you open yours and submit it, it replaces the other version."
+        first="Open my changes" second="Discard my changes"
+        onFirst={() => { setForm(oldEdits); setSaveKind("edits"); setOldEdits(null); setLoadedDraft(true); }}
+        onSecond={() => { dropEditBuffer(editCaseId!); setOldEdits(null); setLoadedDraft(true); }}
+      />
+    );
+  }
+  // Asked to resume a draft we could not read. Showing an empty form here
+  // would let the next keystroke overwrite it, so the author gets the truth
+  // and a retry instead.
+  if (loadFailed) {
+    return (
+      <PageContainer>
+        <ErrorBox message="This unfinished case did not load, so we have not opened it. Check your connection and try again." />
+        <div className="mt-3 flex items-center gap-4">
+          <button onClick={() => { setLoadFailed(false); setLoadTry((n) => n + 1); }} className="cg-btn-primary px-4 py-1.5 text-sm">
+            Try again
+          </button>
+          <Link to="/author" className="cg-link">← Your unfinished cases</Link>
+        </div>
       </PageContainer>
     );
   }
@@ -550,6 +852,9 @@ export function Authoring() {
             <h1 className="truncate font-serif text-lg font-medium text-neutral-900 lg:text-xl">{names.length ? names.join(", ") : "Loading…"}</h1>
             {/* The one line under the title is the draft state (with its only
                 escape hatch), not the user's own name — they know who they are. */}
+            {!isEdit && resuming && !loadedDraft && (
+              <p className="truncate text-xs text-neutral-500" role="status">Opening your unfinished case…</p>
+            )}
             {loadedDraftAt && (
               <p className="truncate text-xs text-neutral-500">
                 Resumed draft from {fmtTime(loadedDraftAt)}{" · "}
@@ -573,12 +878,21 @@ export function Authoring() {
                 </button>
               ))}
             </div>
-            <span className="hidden items-center gap-1.5 text-xs text-neutral-500 sm:flex" title={saveIndicator}>
-              <span className={`h-1.5 w-1.5 rounded-full ${saveDot}`} />{saveShort}
+            {/* Normally desktop-only noise; when the work is not where the
+                author would assume, it shows on a phone too. */}
+            <span
+              className={`items-center gap-1.5 text-xs sm:flex ${labels.warn ? "flex text-amber-700" : "hidden text-neutral-500"}`}
+              title={saveIndicator}
+            >
+              <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${saveDot}`} />{saveShort}
             </span>
             <button onClick={() => setShowPanel((s) => !s)} className="cg-btn-ghost hidden px-2 py-1 text-xs lg:inline-flex">{showPanel ? "Hide source" : "Show source"}</button>
           </div>
         </div>
+
+        {refusal && (
+          <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800" role="alert">{refusal.message}</div>
+        )}
 
         {view === "form" && outstandingRequired.length > 0 && (
           <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
@@ -593,11 +907,14 @@ export function Authoring() {
 
         {view === "form" && serverErrors.length > 0 && (
           <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-            <p className="mb-1 font-medium">Submission failed:</p>
+            <p className="mb-1 font-medium">{submitHeading(serverErrors)}</p>
             <ul className="list-disc space-y-0.5 pl-5">{serverErrors.map((iss, i) => <li key={i}>{iss.message}</li>)}</ul>
           </div>
         )}
 
+        {/* Nothing typed while a submit is on its way would be in it, and the
+            page is left when it lands. */}
+        <fieldset disabled={submitting} className="min-w-0">
         {view === "guided" ? (
           <GuidedFlow
             form={form} set={set}
@@ -614,6 +931,7 @@ export function Authoring() {
             onOpenSource={() => setMobileOpen(true)}
           />
         )}
+        </fieldset>
 
         {/* In the document flow (not floating) so it can never cover content
             on mobile; context tracks the current screen/view. */}

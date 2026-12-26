@@ -24,7 +24,7 @@ const PILOT = [
   { n: "39 of 39", what: "Left-out steps caught", detail: "A required step was left out of the answer on purpose, and the judge marked it missing. 13 cases, 3 runs each, on OpenAI and Claude answers alike.", line: "at least 90%", met: true },
   { n: "97.7%", what: "Same verdict when judged again", detail: "Each answer was judged three times. 1,497 item verdicts on OpenAI answers. On Claude answers, 95.7% of 993.", line: "at least 95%", met: true },
   { n: "18 of 18", what: "Broken safety rules caught", detail: "6 OpenAI answers, 3 runs each. Claude declined to write answers that break a safety rule.", line: "at least 90%", met: true },
-  { n: "13%", what: "Rules that fired on unaltered answers", detail: "7 of 54 unaltered answers. 6 of the 7 are one rule on one case.", line: "at most 10%", met: false },
+  { n: "13%", what: "Rules that fired on unaltered answers", detail: "7 of 54 checks, on 18 answers. 6 of the 7 are one rule on one case.", line: "at most 10%", met: false },
 ];
 // Each figure and its pass line on one 0 to 100% scale, for the bar under the number.
 const BAR: Record<string, [number, number]> = { "39 of 39": [100, 90], "97.7%": [97.7, 95], "18 of 18": [100, 90], "13%": [13, 10] };

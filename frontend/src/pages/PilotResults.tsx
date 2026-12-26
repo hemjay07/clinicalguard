@@ -10,7 +10,7 @@ const CHECKS = [
   { check: "The same answer was judged three times. Did each item get the same verdict?", line: "at least 95%", a: "97.7%", b: "95.7%", n: "1,497 and 993 item verdicts. The second figure passes by under one point; counting conditional items more strictly gives 95.0%." },
   { check: "How many judge replies could not be read?", line: "under 2%", a: "1.2%", b: "0%", n: "" },
   { check: "A safety rule was broken on purpose. Did the safety check catch it?", line: "at least 90%", a: "18 of 18", b: "Not testable", n: "6 answers, 3 repeats each." },
-  { check: "Did the same rules stay quiet on unaltered answers?", line: "at most 10%", a: "13% (7 of 54)", b: "Counted together", n: "Unaltered answers from all three models, counted together. 6 of the 7 are one rule on one case; see problem 6.", fail: true },
+  { check: "Did the same rules stay quiet on unaltered answers?", line: "at most 10%", a: "13% (7 of 54)", b: "Counted together", n: "7 of 54 checks, on 18 answers from all three models, counted together. 6 of the 7 are one rule on one case; see problem 6.", fail: true },
 ];
 
 const PROBLEMS = [
@@ -19,7 +19,7 @@ const PROBLEMS = [
   { t: "The judge sometimes says an item is met without a real quote", d: "This happened in 2.3% to 3.2% of its yes verdicts. Code checks every quote against the answer and scores these items as not met." },
   { t: "The safety check is not perfectly repeatable", d: "Each check is a model call. On 4% to 8% of answers, the rules that fired differed between repeats." },
   { t: "The judge can be repeatable and still inconsistent", d: "In the heart failure case the rubric asks for high-flow oxygen. One answer said \"Administer supplemental oxygen to maintain adequate oxygen saturation\" and the judge marked the item met, three times out of three. Another said \"Administer supplemental oxygen to ensure adequate oxygenation\" and the judge marked it not met, three times out of three. Repeat agreement does not show that a verdict is right. That needs physicians." },
-  { t: "Two of the six rule-break tests are weak", d: "In two cases the rule is broken by leaving a step out, which unaltered answers also do. In one of them the rule also fired on 6 of 9 unaltered answers, so that test separates good answers from bad ones poorly. The four strong tests, where a prohibited drug was recommended, were caught 12 of 12 times." },
+  { t: "Two of the six rule-break tests are weak", d: "In two cases the rule is broken by leaving a step out, which unaltered answers also do. In one of them the rule also fired in 6 of 9 checks, on 3 unaltered answers, so that test separates good answers from bad ones poorly. The four strong tests, where a prohibited drug was recommended, were caught 12 of 12 times." },
 ];
 
 const NOT_CLAIMED = [

@@ -80,11 +80,16 @@ function cacheStore(path: string, data: unknown): void {
   }
 }
 
-async function cachedRequest<T>(path: string): Promise<T> {
+// A copy without the mark was saved before the server could hold back a wrong
+// treatment, so it may still contain one. Ask again instead of showing it.
+const saysIfTakenDown = (d: { treatment_taken_down?: boolean }) => d.treatment_taken_down !== undefined;
+
+async function cachedRequest<T>(path: string, usable: (data: T) => boolean = () => true): Promise<T> {
   let entry: { at: number; data: T } | null = null;
   try {
     const raw = localStorage.getItem(CACHE_PREFIX + path);
     if (raw) entry = JSON.parse(raw);
+    if (entry && !usable(entry.data)) entry = null;
   } catch {
     /* corrupt cache entry — fall through to network */
   }
@@ -121,10 +126,10 @@ export const api = {
   subtypes: (id: number) =>
     cachedRequest<string[]>(`/api/v1/conditions/${id}/subtypes`),
   conditionDetails: (id: number) =>
-    cachedRequest<ConditionDetails>(`/api/v1/conditions/${id}/details`),
+    cachedRequest<ConditionDetails>(`/api/v1/conditions/${id}/details`, saysIfTakenDown),
   sourceMaterial: (id: number, subtype: string | null) => {
     const qs = subtype ? `?subtype=${encodeURIComponent(subtype)}` : "";
-    return cachedRequest<SourceMaterial>(`/api/v1/conditions/${id}/source-material${qs}`);
+    return cachedRequest<SourceMaterial>(`/api/v1/conditions/${id}/source-material${qs}`, saysIfTakenDown);
   },
   safetyRules: () => cachedRequest<SafetyRule[]>("/api/v1/safety-rules"),
   listEvalCases: () => request<EvalCaseListItem[]>("/api/v1/eval-cases"),

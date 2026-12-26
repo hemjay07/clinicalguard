@@ -3,6 +3,7 @@ import { encodeConditions } from "../selection";
 import { api } from "../api/client";
 import { useFetch } from "../useFetch";
 import { PageContainer, Spinner, ErrorBox, SectionCard } from "../components/ui";
+import { GapsNotice, TakenDown } from "../components/GuidelineNotice";
 
 function List({ items }: { items: string[] }) {
   if (items.length === 0) return <p className="text-sm text-slate-500">None recorded.</p>;
@@ -41,6 +42,8 @@ export function ConditionDetail() {
             {data.is_emergency && <span className="rounded bg-red-100 px-2 py-0.5 text-red-700">Emergency</span>}
           </div>
 
+          <GapsNotice className="mb-4 max-w-3xl" />
+
           {data.introduction && (
             <p className="mb-6 max-w-3xl text-sm leading-relaxed text-slate-600">{data.introduction}</p>
           )}
@@ -49,11 +52,15 @@ export function ConditionDetail() {
             <SectionCard title={`Findings (${data.counts.findings})`}>
               <List items={data.findings.map((f) => f.subtype ? `${f.text}  —  ${f.subtype}` : f.text)} />
             </SectionCard>
-            <SectionCard title={`Investigations (${data.counts.investigations})`}>
-              <List items={data.investigations.map((i) => i.text)} />
+            <SectionCard title={data.investigations_taken_down ? "Investigations" : `Investigations (${data.counts.investigations})`}>
+              {data.investigations_taken_down
+                ? <TakenDown pages={data.book_pages} />
+                : <List items={data.investigations.map((i) => i.text)} />}
             </SectionCard>
-            <SectionCard title={`Treatments (${data.counts.treatments})`}>
-              <List items={data.treatments.map((t) => t.notes || t.drug_name || t.treatment_type)} />
+            <SectionCard title={data.treatment_taken_down ? "Treatments" : `Treatments (${data.counts.treatments})`}>
+              {data.treatment_taken_down
+                ? <TakenDown pages={data.book_pages} />
+                : <List items={data.treatments.map((t) => t.notes || t.drug_name || t.treatment_type)} />}
             </SectionCard>
             <SectionCard title={`Differentials (${data.counts.differentials})`}>
               <List items={data.differentials.map((d) => d.differential_condition)} />

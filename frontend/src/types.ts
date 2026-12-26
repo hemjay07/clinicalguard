@@ -31,6 +31,11 @@ export interface ConditionDetails {
   complications: { complication: string; severity: string | null; subtype: string | null }[];
   adverse_reactions: { reaction: string; severity: string | null }[];
   safety_rules: SafetyRule[];
+  // True: the server held the treatment back because it was wrong. Missing: an answer from before this existed.
+  treatment_taken_down?: boolean;
+  investigations_taken_down?: boolean;
+  // Where the book has the text that is held back.
+  book_pages?: string | null;
 }
 
 export interface SafetyRule {
@@ -61,6 +66,11 @@ export interface SourceMaterial {
     source_fields: string;
   };
   extraction_metadata: { generated_by: string; step: number; deterministic: boolean; llm_involved: boolean };
+  // As in ConditionDetails.
+  treatment_taken_down?: boolean;
+  investigations_taken_down?: boolean;
+  // Where the book has the text that is held back.
+  book_pages?: string | null;
 }
 
 export interface AuthUser {

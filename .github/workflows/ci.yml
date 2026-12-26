@@ -6,9 +6,27 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
+
+    # An empty database that exists only for this run. The tests commit rows,
+    # so they must never be given the live one.
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
 
     steps:
       - uses: actions/checkout@v4
@@ -48,13 +66,19 @@ jobs:
 
       - name: Run tests
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          SESSION_SECRET_KEY: ${{ secrets.SESSION_SECRET_KEY }}
+          DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/postgres
+          OPENAI_API_KEY: not-a-real-key
+          ANTHROPIC_API_KEY: not-a-real-key
           # Not a secret: this is the project's public URL, the same one the
           # frontend bundle ships. It's here because Settings requires it, so
           # without it every test errors during collection.
           SUPABASE_URL: ${{ secrets.SUPABASE_URL || 'https://sgkyiistoezuvsdfwzqg.supabase.co' }}
         run: |
-          pytest tests/ -v
+          python -m clinicalguard.db.migrate
+          python -m tests.ci_seed
+          # Left out: tests that call OpenAI or need the full guideline dataset.
+          pytest tests/ -v \
+            --ignore=tests/test_retrieval/test_hybrid.py \
+            --ignore=tests/test_retrieval/test_eval_scorer.py \
+            --deselect=tests/test_ingestion/test_data_quality.py::test_at_least_one_finding_in_dataset \
+            --deselect=tests/test_ingestion/test_data_quality.py::test_at_least_one_treatment_in_dataset

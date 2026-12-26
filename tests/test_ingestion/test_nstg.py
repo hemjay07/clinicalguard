@@ -1,7 +1,6 @@
-# NOTE: These tests run against the real Supabase database configured in .env.
-# Each test uses a session that is rolled back after completion, so no data persists.
-# The correct long-term solution is a separate test database (TEST_DATABASE_URL).
-# This is a known limitation documented in ADR-008.
+# NOTE: These tests save to the database in DATABASE_URL. Each one commits, so the
+# rollback in the fixture undoes nothing: the Abortion rows are deleted and written again.
+# tests/conftest.py stops the run unless that database is on this machine. See ADR-008.
 
 import json
 from pathlib import Path

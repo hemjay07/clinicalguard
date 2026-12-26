@@ -21,6 +21,15 @@ from clinicalguard.db.models import CaseDraft, User
 
 router = APIRouter(prefix="/drafts", tags=["drafts"])
 
+# Far above any real case. They stop one account from filling the database.
+MAX_DRAFT_BYTES = 500_000
+MAX_DRAFTS = 50
+
+
+def _limit_reached(status: int, limit: str, message: str) -> HTTPException:
+    """The form shows `message` as it is and keeps the words on the device."""
+    return HTTPException(status_code=status, detail={"limit": limit, "errors": [message]})
+
 
 class DraftIn(BaseModel):
     # The conditions the case is being written against, same shape the compose
@@ -28,6 +37,9 @@ class DraftIn(BaseModel):
     condition_ids: list[dict] = Field(default_factory=list)
     form_state: dict = Field(default_factory=dict)
     screen_id: str | None = None
+    # The updated_at this text was typed over (null: no saved version). Older
+    # clients leave it out and are saved as before.
+    base_updated_at: str | None = None
 
 
 class DraftOut(BaseModel):
@@ -104,13 +116,27 @@ def upsert_draft(
     A pristine form never creates a row. If a row already exists and has been
     emptied out, the update is still applied — that is the author deliberately
     clearing their work, not an untouched visit."""
-    row = db.query(CaseDraft).filter_by(id=draft_id).first()
+    if len(payload.model_dump_json().encode()) > MAX_DRAFT_BYTES:
+        raise _limit_reached(
+            413, "size",
+            "This case is not saved to your account yet. It is too long: the most we can hold is about "
+            f"{MAX_DRAFT_BYTES:,} characters. Make it shorter.",
+        )
+
+    # Locked, so two saves cannot both pass the version check below.
+    row = db.query(CaseDraft).filter_by(id=draft_id).with_for_update().first()
 
     if row is None:
         if is_pristine(payload.form_state):
             raise HTTPException(
                 status_code=422,
                 detail={"errors": ["Nothing to save yet."]},
+            )
+        if db.query(CaseDraft).filter_by(user_id=current_user.id).count() >= MAX_DRAFTS:
+            raise _limit_reached(
+                422, "count",
+                f"This case is not saved to your account yet. You have {MAX_DRAFTS} unfinished cases, the most an "
+                "account can hold. Submit or discard one of the others to make room.",
             )
         row = CaseDraft(
             id=draft_id,
@@ -124,6 +150,14 @@ def upsert_draft(
         # Someone else's draft is not found, rather than forbidden.
         if row.user_id != current_user.id:
             raise HTTPException(status_code=404, detail=f"Draft {draft_id} not found")
+        # Saved elsewhere since this client last saw it: hand back that copy
+        # rather than writing over it.
+        if (
+            "base_updated_at" in payload.model_fields_set
+            and payload.base_updated_at != _utc_iso(row.updated_at)
+            and payload.form_state != row.form_state
+        ):
+            raise HTTPException(status_code=409, detail={"conflict": _out(row).model_dump(mode="json")})
         row.condition_ids = payload.condition_ids
         row.form_state = payload.form_state
         row.screen_id = payload.screen_id
@@ -137,16 +171,22 @@ def upsert_draft(
 @router.delete("/{draft_id}", status_code=204)
 def delete_draft(
     draft_id: uuid.UUID,
+    base_updated_at: str | None = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     """Discard a draft. Deleting one that is already gone is a success: the
     common caller is a client cleaning up after a submit, and it must not fail
-    because the same cleanup already ran on another tab."""
-    row = db.query(CaseDraft).filter_by(id=draft_id).first()
+    because the same cleanup already ran on another tab.
+
+    `base_updated_at` is the version the author was looking at when they
+    discarded it; words saved since then are kept."""
+    row = db.query(CaseDraft).filter_by(id=draft_id).with_for_update().first()
     if row is None:
         return
     if row.user_id != current_user.id:
         raise HTTPException(status_code=404, detail=f"Draft {draft_id} not found")
+    if base_updated_at is not None and base_updated_at != _utc_iso(row.updated_at):
+        raise HTTPException(status_code=409, detail={"conflict": _out(row).model_dump(mode="json")})
     db.delete(row)
     db.commit()

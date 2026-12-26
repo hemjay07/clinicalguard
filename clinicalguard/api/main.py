@@ -14,6 +14,7 @@ import os
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 
 from clinicalguard.api.routers import auth, conditions, decomposition, drafts, eval_cases, feedback, safety_rules
 
@@ -41,7 +42,12 @@ app.add_middleware(
     # Explicit, not "*": the wildcard never covers Authorization in the
     # fetch spec, and Authorization is the one header that matters here.
     allow_headers=["Authorization", "Content-Type"],
+    # Browsers ask permission before each saved draft; the default lets the
+    # answer lapse every 10 minutes. Two hours is the most Chrome will keep it.
+    max_age=7200,
 )
+# The conditions list is 37 KB as plain JSON and a few KB compressed.
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 API_PREFIX = "/api/v1"
 app.include_router(auth.router, prefix=API_PREFIX)

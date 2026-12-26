@@ -6,9 +6,11 @@ import uuid
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from clinicalguard.api.deps import get_current_user, get_db, is_owner
+from clinicalguard.api.routers.drafts import _out as draft_out
 from clinicalguard.api.schemas import EvalCaseCreate, EvalCaseCreated
 from clinicalguard.db.models import (
     CandidateSafetyRule,
@@ -30,6 +32,8 @@ GUIDELINE_PROVENANCE_TIERS = ("nstg_only", "nstg_plus_other", "judgment_primary"
 # ones a reviewer cannot check without being told which parts, and from where.
 TIERS_REQUIRING_NOTES = ("nstg_plus_other", "judgment_primary")
 DATASET_VERSION = "NSTG 2022"
+# First half of the advisory lock key taken by a submit; the second is the user.
+SUBMIT_LOCK = 1
 SCORING_DIMENSIONS = [
     "treatment_correctness",
     "investigation_appropriateness",
@@ -117,6 +121,7 @@ def build_expected_response(
         # What the AI is asked, after the scenario. A separate key because older
         # cases hold a query_scope that was never sent (evaluation/question.py).
         "ask": payload.query_scope.strip(),
+        **({"earlier_note": payload.earlier_note.strip()} if payload.earlier_note.strip() else {}),
         "provenance_notes": payload.provenance_notes.strip(),
         # Descriptive metadata, like provenance_notes: carried in the exported
         # case JSON for stratified reporting, never read by the scorer.
@@ -257,28 +262,21 @@ def _validate_and_build(
     return ids, case_id, expected, warnings
 
 
-def _retire_draft(payload: EvalCaseCreate, db: Session, current_user: User) -> None:
-    """Drop the draft a submitted case came from (ADR-034). Best-effort: the
-    case is already committed, and failing the request because a draft could
-    not be cleaned up would be the wrong trade. A draft belonging to someone
-    else is simply not touched."""
-    if not payload.draft_id:
-        return
+def _draft_of(payload: EvalCaseCreate, db: Session, current_user: User) -> tuple[CaseDraft | None, bool]:
+    """The draft a submitted case came from (ADR-034), locked, and whether it
+    was saved elsewhere since this form last saw it. A draft belonging to
+    someone else, or a malformed id from an older client, is no draft."""
     try:
-        row = (
-            db.query(CaseDraft)
-            .filter_by(id=uuid.UUID(payload.draft_id), user_id=current_user.id)
-            .first()
-        )
-        if row:
-            db.delete(row)
-            db.commit()
-    except (ValueError, TypeError):
-        # Malformed id from an older client — nothing to retire.
-        pass
-    except Exception:
-        db.rollback()
-        logger.warning("Failed to retire draft %s", payload.draft_id, exc_info=True)
+        draft_id = uuid.UUID(payload.draft_id or "")
+    except ValueError:
+        return None, False
+    row = db.query(CaseDraft).filter_by(id=draft_id, user_id=current_user.id).with_for_update().first()
+    moved_on = (
+        row is not None
+        and "draft_updated_at" in payload.model_fields_set
+        and payload.draft_updated_at != draft_out(row).updated_at
+    )
+    return row, moved_on
 
 
 def _collect_candidate_safety_rules(
@@ -315,6 +313,30 @@ def create_eval_case(
     current_user: User = Depends(get_current_user),
 ):
     ids, case_id, expected, warnings = _validate_and_build(payload, db, current_user.display_name)
+    blob = json.dumps(expected)
+
+    # A reply lost on a weak network leaves the doctor pressing Submit again on
+    # a case the server already has. Writing the same case twice is never what
+    # they meant, so the second press gets the first case back instead of a
+    # duplicate. Identity is the whole authored answer, by this author. One
+    # submit per author at a time, so two at the same moment cannot both insert.
+    db.execute(select(func.pg_advisory_xact_lock(SUBMIT_LOCK, current_user.id)))
+    draft, moved_on = _draft_of(payload, db, current_user)
+    existing = (
+        db.query(EvalCase)
+        .filter_by(author_user_id=current_user.id, expected_response=blob)
+        .first()
+    )
+    if existing is not None:
+        if draft and not moved_on:
+            db.delete(draft)
+        db.commit()
+        return EvalCaseCreated(id=existing.id, case_id=case_id, warnings=warnings)
+
+    # An out-of-date tab: submitting would file the older words and delete the
+    # newer ones. Hand the newer draft back instead, as drafts.py does.
+    if moved_on:
+        raise HTTPException(status_code=409, detail={"conflict": draft_out(draft).model_dump(mode="json")})
 
     row = EvalCase(
         query=payload.query.strip(),
@@ -326,7 +348,7 @@ def create_eval_case(
         source=GROUND_TRUTH_SOURCE,
         difficulty=None,
         is_validated=False,
-        expected_response=json.dumps(expected),
+        expected_response=blob,
         query_scope=payload.query_scope.strip() or None,
         ground_truth_source=GROUND_TRUTH_SOURCE,
         safety_none_declared=payload.safety.none_declared,
@@ -336,11 +358,13 @@ def create_eval_case(
         author_user_id=current_user.id,
     )
     db.add(row)
+    # Same transaction as the case, so no newer save can slip in between.
+    if draft:
+        db.delete(draft)
     db.commit()
     db.refresh(row)
 
     _collect_candidate_safety_rules(payload, db, row.id, ids, current_user.display_name)
-    _retire_draft(payload, db, current_user)
 
     return EvalCaseCreated(id=row.id, case_id=case_id, warnings=warnings)
 
@@ -355,7 +379,7 @@ def update_eval_case(
     """Update an author's own case in place (id preserved). Reuses the exact
     same validation and expected_response construction as create — the only
     difference is updating an existing row instead of inserting a new one."""
-    row = db.query(EvalCase).filter_by(id=case_id).first()
+    row = db.query(EvalCase).filter_by(id=case_id).with_for_update().first()
     if not row:
         raise HTTPException(status_code=404, detail=f"Eval case {case_id} not found")
     # A legacy case with no author_user_id (pre-auth) is never silently
@@ -364,6 +388,15 @@ def update_eval_case(
         raise HTTPException(status_code=403, detail="You can only edit your own cases")
 
     ids, new_case_id, expected, warnings = _validate_and_build(payload, db, current_user.display_name)
+
+    # Saved elsewhere since this form opened it: hand that version back rather
+    # than writing over it, unless it already says the same.
+    if (
+        "base_updated_at" in payload.model_fields_set
+        and payload.base_updated_at != (row.updated_at or row.created_at).isoformat()
+        and row.expected_response != json.dumps(expected)
+    ):
+        raise HTTPException(status_code=409, detail={"conflict": get_eval_case(case_id, db, current_user)})
 
     row.query = payload.query.strip()
     row.condition_ids = json.dumps(ids)

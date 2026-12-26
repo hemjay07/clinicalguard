@@ -129,10 +129,14 @@ def get_source_material(
     investigations, treatments by type, differentials, complications, safety
     signals).
     """
+    subtype = subtype or None
     key = (condition_id, subtype)
     if key in _source_material_cache:
         return _source_material_cache[key]
     _require_condition(condition_id, db)
+    # Checked before the cache is filled: anyone can call this with any text.
+    if subtype and subtype not in get_subtypes(condition_id, db):
+        raise HTTPException(status_code=404, detail="Subtype not found for this condition")
     try:
         _source_material_cache[key] = _without_taken_down_text(extract_skeleton(condition_id, subtype, db))
         return _source_material_cache[key]

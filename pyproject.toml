@@ -24,7 +24,8 @@ dependencies = [
     "alembic>=1.13",
     "fastapi>=0.110",
     "uvicorn[standard]>=0.29",
-    "pyjwt[crypto]>=2.8",
+    # Before 2.14, each made-up sign-in token fetched Supabase's keys again.
+    "pyjwt[crypto]>=2.14",
     "pyyaml>=6.0",
 ]
 

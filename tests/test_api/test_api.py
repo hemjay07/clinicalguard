@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from clinicalguard.api.deps import get_current_user, get_db
 from clinicalguard.api.main import app
+from clinicalguard.api.routers import conditions
 from clinicalguard.config import settings
 from clinicalguard.db.models import User
 from clinicalguard.db.session import engine
@@ -202,6 +203,18 @@ def test_source_material(client):
 def test_source_material_unknown_condition_404(client):
     r = client.get("/api/v1/conditions/999999/source-material")
     assert r.status_code == 404
+
+
+def test_source_material_unknown_subtype_404_and_not_kept(client):
+    """Anyone can call this, so a made-up subtype must not stay in memory."""
+    url = f"/api/v1/conditions/{MALARIA_ID}/source-material"
+    whole = client.get(url)
+    before = set(conditions._source_material_cache)
+    for name in ("made up", "malaria", MALARIA_SUBTYPE.lower()):
+        assert client.get(url, params={"subtype": name}).status_code == 404
+    # An empty one means the whole condition, as it did before.
+    assert client.get(url, params={"subtype": ""}).json() == whole.json()
+    assert set(conditions._source_material_cache) == before
 
 
 # --- safety rules -------------------------------------------------------------
@@ -542,6 +555,13 @@ def test_case_count_is_public(unauthenticated_client):
 
 
 # --- decomposition task (ADR-032) -------------------------------------------
+
+@pytest.fixture(autouse=True)
+def rating_open(monkeypatch):
+    """The task is closed for now (test_rating_closed.py). These tests keep its
+    code right for the day it opens again."""
+    monkeypatch.setattr("clinicalguard.api.routers.decomposition.RATING_OPEN", True)
+
 
 def rulebook_markers() -> tuple[str, ...]:
     """Vocabulary that must never reach a rater-facing surface, read from the
@@ -1066,3 +1086,43 @@ def test_old_case_opens_and_is_asked_exactly_as_before(client, db_session, test_
     monkeypatch.setattr(gr, "generate_response", lambda q, **_: sent.append(q) or "ok")
     gr.generate_response_for_case(row.id, db_session)
     assert sent == ["Adult with fever"]
+
+
+# --- regressions: lost reply, unreachable key server --------------------------
+
+def test_resubmitting_identical_case_does_not_duplicate_it(client, db_session, test_user):
+    """The server saved the case but the reply was lost, so Submit is pressed
+    again: same id back, still one row."""
+    from clinicalguard.db.models import EvalCase
+
+    first = client.post("/api/v1/eval-cases", json=valid_payload())
+    second = client.post("/api/v1/eval-cases", json=valid_payload())
+    assert first.status_code == second.status_code == 201, second.text
+    assert second.json()["id"] == first.json()["id"]
+    assert db_session.query(EvalCase).filter_by(author_user_id=test_user.id).count() == 1
+
+
+def test_unreachable_key_server_is_503_but_a_bad_token_is_401(unauthenticated_client, monkeypatch):
+    """A failed JWKS fetch says nothing about the token, so it must not look
+    like being signed out."""
+    import urllib.request
+    from urllib.error import URLError
+
+    import jwt
+
+    from clinicalguard.auth.supabase import _jwks_client
+
+    def unreachable(*args, **kwargs):
+        raise URLError("key server down")
+
+    _jwks_client.cache_clear()
+    # Not urlopen: PyJWT 2.14 stopped using it, and would reach the real server.
+    monkeypatch.setattr(urllib.request.OpenerDirector, "open", unreachable)
+    token = jwt.encode({"sub": "x"}, "k" * 32, algorithm="HS256", headers={"kid": "abc"})
+
+    def status(value):
+        headers = {"Authorization": f"Bearer {value}"}
+        return unauthenticated_client.get("/api/v1/eval-cases", headers=headers).status_code
+
+    assert status(token) == 503
+    assert status("not-a-jwt") == 401

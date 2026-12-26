@@ -19,6 +19,11 @@ from clinicalguard.decomposition_items import ITEM_GROUPS, ITEMS_BY_ID, TASK_VER
 
 router = APIRouter(prefix="/decomposition", tags=["decomposition"])
 
+# The task is closed until the ethics answer: no answer is written. What was
+# saved stays, and can still be read and exported. To open it again, set this to
+# True and put its page and links back in frontend/src (App, NavBar, Rail).
+RATING_OPEN = False
+
 DECISIONS = ("keep_whole", "split")
 # The wording of the task briefing currently on the page. Stamped on a row
 # when it is first written, never on a revision — an answer belongs to the
@@ -111,6 +116,8 @@ def upsert_response(
     """Create or revise the caller's response to one item. Revising is a
     first-class action (raters are told they may change earlier answers), so
     an existing row is updated in place."""
+    if not RATING_OPEN:
+        raise HTTPException(status_code=403, detail="The rating task is closed.")
     if item_id not in ITEMS_BY_ID:
         raise HTTPException(status_code=404, detail=f"Unknown item {item_id}")
     if payload.decision == "split":

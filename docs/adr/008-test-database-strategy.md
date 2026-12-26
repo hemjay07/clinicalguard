@@ -20,3 +20,11 @@ risk of data leakage if a session fails to roll back cleanly. This approach is
 acceptable for Phase 1 but must be replaced with a dedicated test database 
 before Phase 3 when the eval suite runs hundreds of cases. This is tracked as 
 technical debt.
+
+## Note, 2026-12-26
+The decision above no longer holds. The rollback did not cover every test: the 
+ingestion tests commit, so each run rewrote the rows of one condition in the 
+database it was given. The GitHub tests now start their own empty database, fill 
+it with a few rows (`tests/ci_seed.py`) and throw it away afterwards. The tests 
+refuse to start on a database that is not on the same machine. Four tests that 
+call OpenAI and two that count the full guideline are left out of the GitHub run.

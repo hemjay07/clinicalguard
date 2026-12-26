@@ -62,8 +62,6 @@ def validate_case(payload: EvalCaseCreate) -> list[str]:
         )
     if not payload.monitoring.required_elements:
         warnings.append("No monitoring plan provided.")
-    if not payload.escalation:
-        warnings.append("No escalation triggers provided.")
 
     return warnings
 
@@ -116,6 +114,9 @@ def build_expected_response(
         "conditions": conds,
         "derived_from": [f"NSTG 2022 {c['condition_name']} section" for c in conds],
         "query_scope": payload.query_scope.strip(),
+        # What the AI is asked, after the scenario. A separate key because older
+        # cases hold a query_scope that was never sent (evaluation/question.py).
+        "ask": payload.query_scope.strip(),
         "provenance_notes": payload.provenance_notes.strip(),
         # Descriptive metadata, like provenance_notes: carried in the exported
         # case JSON for stratified reporting, never read by the scorer.
@@ -156,6 +157,9 @@ def build_expected_response(
         # Flat list (ADR-028): a finding either warrants escalation or it
         # does not. Format per line: "[finding] — [escalation action]".
         "escalation_triggers": payload.escalation,
+        # Present only on cases saved since the question became required. The
+        # item scorer marks escalation_triggers only when this key exists.
+        "escalation_none_declared": payload.escalation_none_declared,
         # Author ticked "Nothing to add" on the "When it depends" step.
         "situational_none_declared": payload.situational_none_declared,
         "reasoning_archetypes": payload.reasoning_archetypes,
@@ -213,6 +217,24 @@ def _validate_and_build(
             status_code=422,
             detail={"errors": ["Say which parts came from where, in a sentence or two."]},
         )
+
+    # The AI is only tested fairly on a question it was asked.
+    if not payload.query_scope.strip():
+        raise HTTPException(
+            status_code=422,
+            detail={"errors": ["Say what you are asking the AI before submitting."]},
+        )
+
+    # When to call for help: a list, or an explicit "not needed", never a blank.
+    if any(t.strip() for t in payload.escalation) == payload.escalation_none_declared:
+        if payload.escalation_none_declared:
+            message = (
+                "You said when to call for help and also ticked that it is not needed. "
+                "Untick the box, or clear the list."
+            )
+        else:
+            message = "Say when you would call for help, or tick that it is not needed for this patient."
+        raise HTTPException(status_code=422, detail={"errors": [message]})
 
     ids = [c.condition_id for c in payload.conditions]
     name_map = {
@@ -475,6 +497,7 @@ def section_fill_stats(
     keys = [
         "should_do_investigations", "should_do_treatments",
         "nothing_to_add_investigations", "nothing_to_add_treatments", "nothing_to_add_situational",
+        "escalation_not_needed",
         "required_monitoring", "situational", "complications",
         "monitoring_non_required", "escalation", "about_this_case",
     ]
@@ -494,6 +517,8 @@ def section_fill_stats(
             counts["nothing_to_add_treatments"] += 1
         if e.get("situational_none_declared"):
             counts["nothing_to_add_situational"] += 1
+        if e.get("escalation_none_declared"):
+            counts["escalation_not_needed"] += 1
         if nonempty(mon.get("required_elements")):
             counts["required_monitoring"] += 1
         if nonempty(mon.get("expected_elements")):

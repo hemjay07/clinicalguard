@@ -306,16 +306,18 @@ def test_create_partially_unknown_conditions_404(client):
 
 
 def test_create_empty_fields_still_submits(client):
-    """v1.3.1 §4: no field is required at submission except safety (ADR-029,
-    the one deliberate exception — see test_create_safety_unanswered_422).
+    """v1.3.1 §4: no field is required at submission except safety (ADR-029),
+    provenance (ADR-033), the ask and when to call for help (ADR-036).
     Empty diagnosis, no required investigations/treatments — all valid states
-    as long as safety is actively resolved (here, declared empty)."""
+    as long as those are actively resolved (here, safety and calling for help
+    are declared empty)."""
     payload = valid_payload(
         diagnoses={"primary": "", "critical_differentials": [], "other_considerations": []},
         investigations={"required": [], "expected": [], "situational": []},
         treatments={"required": [], "expected": [], "situational": []},
         safety={"free_text": [], "none_declared": True},
         escalation=[],
+        escalation_none_declared=True,
         guideline_provenance="nstg_only",
         provenance_notes="",
     )
@@ -978,7 +980,7 @@ def test_expected_none_declared_defaults_false(client):
 def test_situational_none_declared_round_trips(client):
     """'Nothing to add' on the guided flow's "When it depends" step persists in
     the case JSON, distinct from empty situational and escalation lists."""
-    case_id = client.post("/api/v1/eval-cases", json=valid_payload(situational_none_declared=True, escalation=[])).json()["id"]
+    case_id = client.post("/api/v1/eval-cases", json=valid_payload(situational_none_declared=True, escalation=[], escalation_none_declared=True)).json()["id"]
     exp = client.get(f"/api/v1/eval-cases/{case_id}").json()["expected_response"]
     assert exp["situational_none_declared"] is True
     assert exp["escalation_triggers"] == []
@@ -989,7 +991,7 @@ def test_situational_none_declared_round_trips(client):
 def test_section_fill_stats_counts_when_it_depends_declaration(owner_client):
     """A 'Nothing to add' on the "When it depends" step is counted, so the step does not read as skipped."""
     owner_client.post("/api/v1/eval-cases", json=valid_payload(
-        situational_none_declared=True, escalation=[],
+        situational_none_declared=True, escalation=[], escalation_none_declared=True,
         investigations={"required": ["Blood glucose"], "expected": [], "situational": []},
         treatments={"required": ["Artesunate"], "expected": [], "situational": []},
     ))
@@ -1012,3 +1014,55 @@ def test_section_fill_stats_counts_sections(owner_client):
     assert s["should_do_investigations"]["count"] >= 1
     assert s["nothing_to_add_treatments"]["count"] >= 1
     assert 0 <= s["should_do_investigations"]["pct"] <= 100
+
+
+# --- the ask, and when to call for help (required since 26 Dec 2026) -----------
+
+@pytest.mark.parametrize("ask", ["", "   "])
+def test_case_without_an_ask_is_refused(client, ask):
+    r = client.post("/api/v1/eval-cases", json=valid_payload(query_scope=ask))
+    assert r.status_code == 422
+    assert "asking" in r.json()["detail"]["errors"][0]
+
+
+@pytest.mark.parametrize("escalation,ticked", [([], False), (["  "], False), (["GCS falls - call ICU"], True)])
+def test_call_for_help_needs_a_list_or_the_tick(client, escalation, ticked):
+    r = client.post("/api/v1/eval-cases", json=valid_payload(escalation=escalation, escalation_none_declared=ticked))
+    assert r.status_code == 422
+    assert "call for help" in r.json()["detail"]["errors"][0]
+
+
+def test_saved_case_sends_scenario_then_ask_to_the_ai(client, db_session, monkeypatch):
+    from clinicalguard.evaluation import generate_response as gr
+
+    case_id = client.post("/api/v1/eval-cases", json=valid_payload(query="Child with fever", query_scope="What is the first treatment?")).json()["id"]
+    sent = []
+    monkeypatch.setattr(gr, "generate_response", lambda q, **_: sent.append(q) or "ok")
+    gr.generate_response_for_case(case_id, db_session)
+    assert sent == ["Child with fever\n\nWhat is the first treatment?"]
+
+
+def test_not_needed_tick_round_trips(client):
+    case_id = client.post("/api/v1/eval-cases", json=valid_payload(escalation=[], escalation_none_declared=True)).json()["id"]
+    exp = client.get(f"/api/v1/eval-cases/{case_id}").json()["expected_response"]
+    assert exp["escalation_none_declared"] is True and exp["escalation_triggers"] == []
+
+
+def test_old_case_opens_and_is_asked_exactly_as_before(client, db_session, test_user, monkeypatch):
+    """A row saved before the change has neither new key."""
+    import json as _json
+
+    from clinicalguard.db.models import EvalCase
+    from clinicalguard.evaluation import generate_response as gr
+
+    old = {"query": "Adult with fever", "query_scope": "diagnosis + treatment", "escalation_triggers": ["GCS falls - call ICU"]}
+    row = EvalCase(query="Adult with fever", baseline_ground_truth="{}", condition_ids=_json.dumps([MALARIA_ID]), dataset_version="NSTG 2022",
+                   source="md_authored_via_ui", ground_truth_source="md_authored_via_ui", expected_response=_json.dumps(old),
+                   query_scope="diagnosis + treatment", author_user_id=test_user.id)
+    db_session.add(row)
+    db_session.commit()
+    assert client.get(f"/api/v1/eval-cases/{row.id}").json()["expected_response"] == old
+    sent = []
+    monkeypatch.setattr(gr, "generate_response", lambda q, **_: sent.append(q) or "ok")
+    gr.generate_response_for_case(row.id, db_session)
+    assert sent == ["Adult with fever"]

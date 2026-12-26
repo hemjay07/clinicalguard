@@ -203,8 +203,8 @@ export function CaseDetail() {
                 {e.what_this_evaluates && (
                   <p className="mt-3 text-sm text-slate-500"><span className="font-medium">{LABELS.evaluates}: </span>{e.what_this_evaluates}</p>
                 )}
-                {data.query_scope && (
-                  <p className="mt-2 text-sm text-slate-500"><span className="font-medium">{LABELS.scope}: </span>{data.query_scope}</p>
+                {(e.ask || data.query_scope) && (
+                  <p className="mt-2 text-sm text-slate-500"><span className="font-medium">{e.ask ? LABELS.scope : "How far the answer should go"}: </span>{e.ask || data.query_scope}</p>
                 )}
                 {(data.guideline_provenance || e.provenance_notes) && (
                   <p className="mt-2 text-sm text-slate-500">
@@ -268,6 +268,9 @@ export function CaseDetail() {
                     ? [...(e.required_escalation_triggers.required ?? []), ...(e.required_escalation_triggers.expected ?? [])]
                     : undefined)
                 } />
+                {e.escalation_none_declared && (
+                  <p className="text-sm italic text-slate-500">Calling for help: not needed for this patient.</p>
+                )}
               </SectionCard>
 
               <SectionCard title={LABELS.safety_harm}>

@@ -11,6 +11,7 @@ export interface FormState {
   // No authored_by (ADR-030) — identity comes from the logged-in session.
   query: string;
   what_this_evaluates: string;
+  // "What are you asking?" Required, and sent to the AI after the scenario.
   query_scope: string;
   provenance_notes: string;
   // "" until the author picks a tier — the radio has no default on purpose
@@ -30,8 +31,10 @@ export interface FormState {
   complications: string;
   mon_required: string; mon_expected: string;
   escalation: string;
-  // "Nothing to add" for the "When it depends" step (situational items and
-  // escalation together). Saved like the Should-do boxes: considered and none
+  // "Not needed for this patient" on the call-for-help question. Required:
+  // either a list or this tick, like safety.
+  escalation_none_declared: boolean;
+  // "Nothing to add" for the "When it depends" step (situational items). Saved like the Should-do boxes: considered and none
   // apply is not the same as skipped. Never required.
   situational_none_declared: boolean;
   safety_harm_text: string;
@@ -50,7 +53,7 @@ export const EMPTY: FormState = {
   expected_investigations_none_declared: false,
   expected_treatments_none_declared: false,
   complications: "", mon_required: "", mon_expected: "",
-  escalation: "", situational_none_declared: false, safety_harm_text: "", safety_none_declared: false,
+  escalation: "", escalation_none_declared: false, situational_none_declared: false, safety_harm_text: "", safety_none_declared: false,
   archetypes: [], other_checked: false, other_text: "",
 };
 
@@ -131,12 +134,13 @@ export function normaliseExpected(f: FormState): FormState {
     expected_treatments_none_declared:
       lines(f.tx_expected).length > 0 ? false : f.expected_treatments_none_declared,
     situational_none_declared: hasWhenItDepends(f) ? false : f.situational_none_declared,
+    escalation_none_declared: lines(f.escalation).length > 0 ? false : f.escalation_none_declared,
   };
 }
 
 // Anything typed on the "When it depends" step.
 export const hasWhenItDepends = (f: FormState): boolean =>
-  lines(f.inv_situational).length + lines(f.tx_situational).length + lines(f.escalation).length > 0;
+  lines(f.inv_situational).length + lines(f.tx_situational).length > 0;
 
 // Apply every load-time normalisation in one place.
 export const normaliseForm = (f: FormState): FormState => normaliseExpected(normaliseSafety(f));
@@ -150,6 +154,16 @@ export function provenanceAnswered(f: FormState): boolean {
   if (!f.guideline_provenance) return false;
   return !provenanceRequiresNotes(f.guideline_provenance) || !!f.provenance_notes.trim();
 }
+
+// "What are you asking?" and "When would you call for help?" (26 Dec 2026). The
+// ask used to sit in an optional box no model was shown, and the call-for-help
+// question was empty in the last seven cases doctors wrote.
+export const ASK_PROMPT = "Say what you are asking the AI.";
+export const ESCALATION_PROMPT = "Say when you would call for help, or tick that it is not needed for this patient.";
+
+export const askAnswered = (f: FormState): boolean => !!f.query_scope.trim();
+export const escalationAnswered = (f: FormState): boolean =>
+  lines(f.escalation).length > 0 || f.escalation_none_declared;
 
 export function parseSituational(s: string): SituationalItem[] {
   return lines(s).map((line) => {
@@ -173,6 +187,7 @@ export function toPayload(f: FormState, conditions: ConditionRef[]): EvalCasePay
     complications: lines(f.complications),
     monitoring: { required_elements: lines(f.mon_required), expected_elements: lines(f.mon_expected) },
     escalation: lines(f.escalation),
+    escalation_none_declared: lines(f.escalation).length > 0 ? false : f.escalation_none_declared,
     // "Nothing to add" and items on the same step contradict each other; the items win. The load-time reset
     // (normaliseExpected) does not cover items added after loading, so the payload applies the same rule.
     situational_none_declared: hasWhenItDepends(f) ? false : f.situational_none_declared,
@@ -244,6 +259,7 @@ export function fromExpectedResponse(detail: EvalCaseDetail): FormState {
     mon_required: (mon.required_elements ?? []).join("\n"),
     mon_expected: (mon.expected_elements ?? []).join("\n"),
     escalation: (e.escalation_triggers ?? []).join("\n"),
+    escalation_none_declared: !!e.escalation_none_declared,
     situational_none_declared: !!e.situational_none_declared,
     safety_harm_text: (safety.free_text ?? []).join("\n"),
     safety_none_declared: !!safety.none_declared,
@@ -257,18 +273,20 @@ export function fromExpectedResponse(detail: EvalCaseDetail): FormState {
 // screen (or a per-screen inline prompt) can offer a direct jump. screenId is
 // null for server-side errors that don't map to one screen.
 //
-// No field is required at submission (v1.3.1 §4) except safety (ADR-029, the
-// one deliberate exception — see safetyAnswered above).
+// No field is required at submission (v1.3.1 §4) except the four checked in
+// requiredIssues: the ask, when to call for help, provenance and safety.
 export interface ValidationIssue {
   message: string;
   screenId: string | null;
 }
 
-// The two required answers live on these guided-flow screens. Kept here, next
+// The required answers live on these guided-flow screens. Kept here, next
 // to the checks themselves, so the one place that decides what "required" means
 // also owns where each answer is fixed.
 export const SAFETY_SCREEN_ID = "3.1";
 export const PROVENANCE_SCREEN_ID = "1.5";
+export const ASK_SCREEN_ID = "1.4";
+export const ESCALATION_SCREEN_ID = "2.12";
 
 // Single source of truth for "can this case be submitted". The breadcrumb dots,
 // the review rows and the submit gate all resolve "answered?" through the same
@@ -279,6 +297,8 @@ export const PROVENANCE_SCREEN_ID = "1.5";
 // than one, fix, resubmit, discover the next.
 export function requiredIssues(f: FormState): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
+  if (!askAnswered(f)) issues.push({ message: ASK_PROMPT, screenId: ASK_SCREEN_ID });
+  if (!escalationAnswered(f)) issues.push({ message: ESCALATION_PROMPT, screenId: ESCALATION_SCREEN_ID });
   if (!safetyAnswered(f)) {
     issues.push({ message: safetyPromptFor(f), screenId: SAFETY_SCREEN_ID });
   }

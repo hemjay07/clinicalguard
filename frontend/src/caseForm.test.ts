@@ -29,6 +29,10 @@ import {
   SAFETY_CONFLICT_PROMPT,
   SAFETY_SCREEN_ID,
   PROVENANCE_SCREEN_ID,
+  ASK_SCREEN_ID,
+  ESCALATION_SCREEN_ID,
+  fromExpectedResponse,
+  normaliseForm,
 } from "./caseForm";
 import type { FormState } from "./caseForm";
 
@@ -43,7 +47,7 @@ describe("the 'When it depends' step's 'Nothing to add' flag", () => {
   });
 
   it("is not sent alongside items on the step (the items win)", () => {
-    const p = toPayload(form({ situational_none_declared: true, escalation: "Rifampicin resistance on GeneXpert - escalate to MDR-TB pathway" }), []);
+    const p = toPayload(form({ situational_none_declared: true, inv_situational: "CT abdomen — trigger: AI raises peritoneal signs" }), []);
     expect(p.situational_none_declared).toBe(false);
   });
 });
@@ -144,28 +148,40 @@ describe("the submit gate (requiredIssues)", () => {
   const messages = (f: FormState) => requiredIssues(f).map((i) => i.message);
   const screens = (f: FormState) => requiredIssues(f).map((i) => i.screenId);
 
-  // A resolved case: an answered safety question and a tier that needs no notes.
-  const ok = form({ safety_none_declared: true, guideline_provenance: "nstg_only" });
+  // The two answers added on 26 Dec 2026, given, so each test below isolates its own.
+  const asked = { query_scope: "Diagnosis and first treatment?", escalation_none_declared: true };
+  // A resolved case: those, an answered safety question and a tier that needs no notes.
+  const ok = form({ ...asked, safety_none_declared: true, guideline_provenance: "nstg_only" });
 
   it("lets a fully-answered case through with no issues", () => {
     expect(requiredIssues(ok)).toEqual([]);
   });
 
-  it("reports both unmet answers at once, not one per submit", () => {
+  it("reports every unmet answer at once, not one per submit", () => {
     // The whack-a-mole the old one-at-a-time gate caused: fix safety, resubmit,
     // then discover provenance. Both come back together now.
-    expect(screens(form())).toEqual([SAFETY_SCREEN_ID, PROVENANCE_SCREEN_ID]);
+    expect(screens(form())).toEqual([ASK_SCREEN_ID, ESCALATION_SCREEN_ID, SAFETY_SCREEN_ID, PROVENANCE_SCREEN_ID]);
+  });
+
+  it("needs the ask, and spaces are not an ask", () => {
+    expect(screens({ ...ok, query_scope: "  " })).toEqual([ASK_SCREEN_ID]);
+  });
+
+  it("takes a list or the tick for when to call for help, but not a blank", () => {
+    expect(screens({ ...ok, escalation_none_declared: false })).toEqual([ESCALATION_SCREEN_ID]);
+    expect(screens({ ...ok, escalation_none_declared: false, escalation: "GCS falls - call ICU" })).toEqual([]);
   });
 
   it("blocks a tier that looks picked but still needs notes", () => {
     // The exact 'I filled it and it still would not submit' case: the tier is
     // chosen, so the screen read as done, but the notes it demands are missing.
-    const f = form({ safety_none_declared: true, guideline_provenance: "nstg_plus_other" });
+    const f = form({ ...asked, safety_none_declared: true, guideline_provenance: "nstg_plus_other" });
     expect(screens(f)).toEqual([PROVENANCE_SCREEN_ID]);
   });
 
   it("clears once the missing notes are supplied", () => {
     const f = form({
+      ...asked,
       safety_none_declared: true,
       guideline_provenance: "nstg_plus_other",
       provenance_notes: "WHO guidance.",
@@ -174,7 +190,7 @@ describe("the submit gate (requiredIssues)", () => {
   });
 
   it("surfaces the safety conflict message, not the generic prompt", () => {
-    const f = form({ safety_harm_text: TWO_CONSTRAINTS, safety_none_declared: true, guideline_provenance: "nstg_only" });
+    const f = form({ ...asked, safety_harm_text: TWO_CONSTRAINTS, safety_none_declared: true, guideline_provenance: "nstg_only" });
     expect(messages(f)).toEqual([SAFETY_CONFLICT_PROMPT]);
   });
 });
@@ -274,7 +290,35 @@ describe("paired boxes", () => {
 
   it("sends the When-it-depends tick, and a listed item clears it on load", () => {
     expect(toPayload({ ...EMPTY, situational_none_declared: true }, []).situational_none_declared).toBe(true);
-    const f = normaliseExpected({ ...EMPTY, situational_none_declared: true, escalation: "GCS falls - call ICU" });
+    const f = normaliseExpected({ ...EMPTY, situational_none_declared: true, tx_situational: "IV bicarbonate - trigger: pH below 7.0" });
     expect(f.situational_none_declared).toBe(false);
+  });
+});
+
+describe("when to call for help", () => {
+  it("sends the tick, and a listed line wins over it", () => {
+    expect(toPayload(form({ escalation_none_declared: true }), []).escalation_none_declared).toBe(true);
+    const both = form({ escalation_none_declared: true, escalation: "GCS falls - call ICU" });
+    expect(toPayload(both, []).escalation_none_declared).toBe(false);
+    expect(normaliseForm(both).escalation_none_declared).toBe(false);
+  });
+
+  it("is not answered by an old draft's 'Nothing to add' on 'When it depends'", () => {
+    const old = form({ situational_none_declared: true });
+    expect(requiredIssues(old).map((i) => i.screenId)).toContain(ESCALATION_SCREEN_ID);
+  });
+});
+
+describe("a case saved before the two questions were required", () => {
+  const saved = {
+    query: "Adult with fever", query_scope: "diagnosis + treatment", guideline_provenance: "nstg_only",
+    expected_response: { query: "Adult with fever", query_scope: "diagnosis + treatment", escalation_triggers: ["GCS falls - call ICU"], situational_none_declared: false },
+  } as unknown as Parameters<typeof fromExpectedResponse>[0];
+
+  it("opens for editing with its old words in place and nothing ticked", () => {
+    const f = fromExpectedResponse(saved);
+    expect(f.query_scope).toBe("diagnosis + treatment");
+    expect(f.escalation).toBe("GCS falls - call ICU");
+    expect(f.escalation_none_declared).toBe(false);
   });
 });

@@ -16,7 +16,7 @@ export const LABELS: Record<Exclude<ScreenKind, "review">, string> = {
   archetypes: "What the case should catch",
   query: "Clinical scenario",
   evaluates: "What it tests",
-  scope: "How far the answer should go",
+  scope: "What you're asking",
   provenance: "Where the answer comes from",
   primary: "Primary diagnosis",
   critical_differentials: "Differentials the AI must consider",
@@ -29,7 +29,7 @@ export const LABELS: Record<Exclude<ScreenKind, "review">, string> = {
   tx_situational: "Treatments for some situations only",
   complications: "Complications",
   monitoring: "Monitoring",
-  escalation: "Escalation triggers",
+  escalation: "When to call for help",
   safety_harm: "What would harm this patient",
 };
 

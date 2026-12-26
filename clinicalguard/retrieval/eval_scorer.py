@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from clinicalguard.config import settings
 from clinicalguard.db.models import Condition, ConditionInvestigation, ConditionTreatment, GuidelineDataset
+from clinicalguard.evaluation.question import question_for
 from clinicalguard.models.cds import CDSResponse
 from clinicalguard.models.eval import ClaimEvaluation, DimensionScore, EvalResult
 from clinicalguard.safety.engine import run_safety_check
@@ -428,7 +429,7 @@ def score_eval_case(
         # provenance, so they share the rich expected-response scorer. See ADR-019.
         expected = json.loads(eval_case.expected_response)
         return score_response_against_expected(
-            eval_case.query, ai_response, expected, condition_ids, db
+            question_for(eval_case.query, expected), ai_response, expected, condition_ids, db
         )
     else:
         # Legacy path: baseline_ground_truth stores CDS engine output.

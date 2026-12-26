@@ -172,3 +172,12 @@ def test_group_with_only_should_do_items_and_group_with_none():
     assert s["groups"]["treatment"]["mark"] is None
     # an overall needs all four marks; a partial one is not reported
     assert s["overall"] is None and s["safety"] == 1.0
+
+
+def test_call_for_help_lines_are_marked_only_on_cases_saved_with_the_required_question():
+    lines = ["GCS falls - call ICU"]
+    old = {"escalation_triggers": lines}
+    assert flatten_items(old) == []
+    new = flatten_items({**old, "escalation_none_declared": False})
+    assert [(i.id, i.tier, i.text) for i in new] == [("DS1", "expected", lines[0])]
+    assert flatten_items({"escalation_triggers": [], "escalation_none_declared": True}) == []

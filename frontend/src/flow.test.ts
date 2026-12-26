@@ -27,21 +27,21 @@ import { ARCHETYPES } from "./guidance";
 const form = (patch: Partial<FormState> = {}): FormState => ({ ...EMPTY, ...patch });
 
 describe("displayed step numbers", () => {
-  it("reads 1 2 / 1 2 3 4 5 + 6 / 1 2 with no gaps", () => {
+  it("reads 1 2 3 / 1 2 3 4 5 6 + 7 / 1 2 with no gaps", () => {
     // v1 (Dec 2026): "About this case" folds under the scenario, so phase 1
     // has no "+" step. Phase 2 walks the four core screens, "When it depends",
-    // the "+" step, then provenance.
+    // when to call for help, the "+" step, then provenance.
     const shown = PHASES.map((p) => phaseSteps(p.n).map(displayNumber).join(" "));
-    expect(shown).toEqual(["1 2", "1 2 3 4 5 + 6", "1 2"]);
+    expect(shown).toEqual(["1 2 3", "1 2 3 4 5 6 + 7", "1 2"]);
   });
 
   it("numbers by position even though the underlying ids are out of order", () => {
     // Provenance kept id 1.5 when it moved into phase 2; it now comes after the
-    // optional extras and must show 6 (the "+" takes no number).
+    // optional extras and must show 7 (the "+" takes no number).
     const steps = phaseSteps(2);
     const provenance = steps.find((s) => s.kind === "screen" && s.screen.kind === "provenance")!;
     expect(provenance.id).toBe("1.5");
-    expect(displayNumber(provenance)).toBe("6");
+    expect(displayNumber(provenance)).toBe("7");
     expect(steps.indexOf(provenance)).toBe(steps.length - 1);
     expect(steps[steps.length - 2].kind).toBe("enrichment");
   });
@@ -61,8 +61,8 @@ describe("resuming a case", () => {
     expect(FLOW_STEPS[stepIndexForScreen("2.10")].kind).toBe("enrichment");
   });
 
-  it("sends situational items and escalation to the 'When it depends' step, right after Treatments", () => {
-    for (const id of ["2.6", "2.9", "2.12"]) {
+  it("sends situational items to the 'When it depends' step, right after Treatments", () => {
+    for (const id of ["2.6", "2.9"]) {
       const step = FLOW_STEPS[stepIndexForScreen(id)];
       expect(step.kind, id).toBe("bundle");
       expect(step.id).toBe("2.w");
@@ -71,10 +71,17 @@ describe("resuming a case", () => {
     expect(FLOW_STEPS[i - 1].id).toBe("2.7");
   });
 
+  it("gives the ask its own step after the scenario, and calling for help one after 'When it depends'", () => {
+    const ids = FLOW_STEPS.map((s) => s.id);
+    expect(ids[ids.indexOf("1.2") + 1]).toBe("1.4");
+    expect(ids[ids.indexOf("2.w") + 1]).toBe("2.12");
+    expect(screenById("1.4")?.optional).toBeFalsy();
+    expect(screenById("2.12")?.optional).toBeFalsy();
+  });
+
   it("opens 'About this case' folded under the scenario (ADR-035, [2654])", () => {
     expect(foldTarget("1.3")?.key).toBe("about");
     expect(FLOW_STEPS[stepIndexForScreen("1.3")].id).toBe("1.2");
-    expect(FLOW_STEPS[stepIndexForScreen("1.4")].id).toBe("1.2");
   });
 
   it("resumes a draft saved on the retired phase-1 optional step at the scenario", () => {

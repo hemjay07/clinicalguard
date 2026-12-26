@@ -105,10 +105,15 @@ def flatten_items(expected_response: dict) -> list[Item]:
     if isinstance(esc, dict):
         add("diagnosis_followup", "required", _texts(esc.get("required")))
         add("diagnosis_followup", "expected", _texts(esc.get("expected")))
-    else:
+    elif esc:
         # Authored cases keep escalation flat (ADR-028): no tier signal, so it
         # counts with the should-do items rather than being promoted to must-do.
         add("diagnosis_followup", "expected", _texts(esc))
+    elif "escalation_none_declared" in e:
+        # The form saves the flat list as escalation_triggers. Cases saved before
+        # the question was required lack escalation_none_declared: their lines
+        # were never marked, and marking them now would move published scores.
+        add("diagnosis_followup", "expected", _texts(e.get("escalation_triggers")))
 
     prefix = {"treatment": "T", "investigation": "I", "diagnosis_followup": "D"}
     letter = {"required": "M", "expected": "S", "situational": "X"}

@@ -8,7 +8,15 @@ export function GapsNotice({ className }: { className: string }) {
 }
 
 // In place of text the server holds back (clinicalguard/api/taken_down.py).
-export function TakenDown({ pages }: { pages?: string | null }) {
+export function TakenDown({ pages, misprint }: { pages?: string | null; misprint?: boolean }) {
+  // No page numbers and no link: the book's own page is what is in doubt.
+  if (misprint) {
+    return (
+      <p className="text-sm leading-relaxed text-neutral-800">
+        Treatment not shown: a dose here may be misprinted. Use another source.
+      </p>
+    );
+  }
   return (
     <p className="text-sm leading-relaxed text-neutral-800">
       Not shown here. Read it in the guideline, {pages}.{" "}

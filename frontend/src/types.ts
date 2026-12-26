@@ -31,9 +31,11 @@ export interface ConditionDetails {
   complications: { complication: string; severity: string | null; subtype: string | null }[];
   adverse_reactions: { reaction: string; severity: string | null }[];
   safety_rules: SafetyRule[];
-  // True: the server held the treatment back because it was wrong. Missing: an answer from before this existed.
+  // True: the server held the treatment back. Missing: an answer from before this existed.
   treatment_taken_down?: boolean;
   investigations_taken_down?: boolean;
+  // Why: the book's own page prints a doubtful dose. False: our copy did not match the book.
+  dose_may_be_misprinted?: boolean;
   // Where the book has the text that is held back.
   book_pages?: string | null;
 }
@@ -69,6 +71,8 @@ export interface SourceMaterial {
   // As in ConditionDetails.
   treatment_taken_down?: boolean;
   investigations_taken_down?: boolean;
+  // Why: the book's own page prints a doubtful dose. False: our copy did not match the book.
+  dose_may_be_misprinted?: boolean;
   // Where the book has the text that is held back.
   book_pages?: string | null;
 }

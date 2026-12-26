@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { StaticRouter } from "react-router-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const GAPS = "This copy has known gaps. Check the printed guideline before you use a dose.";
+const GAPS = "Do not use a dose from this page. This copy has gaps, and some doses look misprinted.";
 const PAGES = "pages 438 to 439 (465 to 466 in the PDF)";
 const TAKEN_DOWN = `Not shown here. Read it in the guideline, ${PAGES}.`;
 const MINISTRY = 'href="https://health.gov.ng/hospital-services-policy/"';

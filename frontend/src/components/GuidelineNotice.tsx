@@ -2,7 +2,7 @@
 export function GapsNotice({ className }: { className: string }) {
   return (
     <p className={`rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm leading-relaxed text-amber-900 ${className}`}>
-      This copy has known gaps. Check the printed guideline before you use a dose.
+      Do not use a dose from this page. This copy has gaps, and some doses look misprinted.
     </p>
   );
 }

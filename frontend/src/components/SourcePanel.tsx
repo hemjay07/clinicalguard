@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { SourceMaterial } from "../types";
 import type { ScreenKind } from "../flow";
 import { Spinner, ErrorBox } from "./ui";
+import { GapsNotice, TreatmentTakenDown } from "./GuidelineNotice";
 
 export type SourceSection =
   | "intro" | "findings" | "investigations" | "treatments"
@@ -36,7 +37,7 @@ export function sourceSectionsFor(kind: ScreenKind | null): SourceSection[] {
   return (kind && SECTIONS_BY_SCREEN[kind]) || [];
 }
 
-function Collapsible({ title, count, children, defaultOpen = true }: { title: string; count: number; children: React.ReactNode; defaultOpen?: boolean }) {
+function Collapsible({ title, count, children, defaultOpen = true }: { title: string; count?: number; children: React.ReactNode; defaultOpen?: boolean }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
     <div className="border-b border-slate-200">
@@ -44,7 +45,7 @@ function Collapsible({ title, count, children, defaultOpen = true }: { title: st
         onClick={() => setOpen((o) => !o)}
         className="flex w-full items-center justify-between px-4 py-2.5 text-left hover:bg-slate-100"
       >
-        <span className="font-serif text-[15.5px] font-medium text-neutral-900">{title} <span className="font-mono text-xs font-medium text-slate-500">({count})</span></span>
+        <span className="font-serif text-[15.5px] font-medium text-neutral-900">{title} {count !== undefined && <span className="font-mono text-xs font-medium text-slate-500">({count})</span>}</span>
         <span className="text-slate-500">{open ? "−" : "+"}</span>
       </button>
       {open && <div className="px-4 pb-3 text-sm leading-relaxed text-slate-600">{children}</div>}
@@ -100,6 +101,7 @@ export function SourcePanel({ data, loading, error, openSections = [], resetKey 
         {data?.scoped_to_subtype && (
           <p className="mt-1 text-xs text-slate-500">Scoped to: {data.scoped_to_subtype}</p>
         )}
+        <GapsNotice className="mt-2" />
       </div>
 
       {/* resetKey remounts the sections when the author moves screen, so the
@@ -134,8 +136,8 @@ export function SourcePanel({ data, loading, error, openSections = [], resetKey 
               <PlainList items={data.investigations_pool.items} />
             </Collapsible>
 
-            <Collapsible title="Treatments" count={Object.values(data.treatments_pool.by_type).flat().length} defaultOpen={isOpen("treatments")}>
-              {Object.keys(data.treatments_pool.by_type).length === 0 ? (
+            <Collapsible title="Treatments" count={data.treatment_taken_down ? undefined : Object.values(data.treatments_pool.by_type).flat().length} defaultOpen={data.treatment_taken_down || isOpen("treatments")}>
+              {data.treatment_taken_down ? <TreatmentTakenDown /> : Object.keys(data.treatments_pool.by_type).length === 0 ? (
                 <p className="text-slate-500">None recorded.</p>
               ) : (
                 Object.entries(data.treatments_pool.by_type).map(([type, items]) => (
@@ -155,7 +157,8 @@ export function SourcePanel({ data, loading, error, openSections = [], resetKey 
               <PlainList items={data.complications_pool.items} />
             </Collapsible>
 
-            <Collapsible
+            {/* These are cautions on the drugs, so they go when the treatment does. */}
+            {!data.treatment_taken_down && <Collapsible
               title="Safety signals"
               count={data.safety_signals.adverse_reactions_from_nstg.length}
               defaultOpen={isOpen("safety")}
@@ -165,7 +168,7 @@ export function SourcePanel({ data, loading, error, openSections = [], resetKey 
                   the framework's internal rule machinery stays invisible. */}
               <div className="text-xs font-medium tracking-wide text-neutral-500">Adverse reactions (NSTG)</div>
               <PlainList items={data.safety_signals.adverse_reactions_from_nstg} />
-            </Collapsible>
+            </Collapsible>}
           </>
         )}
       </div>

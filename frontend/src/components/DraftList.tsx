@@ -9,7 +9,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api/client";
-import { migrateLegacyDrafts, dropBuffer, toUnfinished } from "../drafts";
+import { useAuth } from "../AuthContext";
+import { migrateLegacyDrafts, dropBuffer, typedId, toUnfinished, unsentCases } from "../drafts";
 import type { UnfinishedCase } from "../drafts";
 import { encodeConditions } from "../selection";
 import { screenSummary } from "../flow";
@@ -27,6 +28,11 @@ function timeAgo(iso: string): string {
 export function useDrafts() {
   const [drafts, setDrafts] = useState<UnfinishedCase[]>([]);
   const [loaded, setLoaded] = useState(false);
+  // An empty list and a list that could not be read look identical on screen,
+  // and a doctor back on a weak network reads the empty one as "my case is
+  // gone". The pages say which it was.
+  const [failed, setFailed] = useState(false);
+  const owner = useAuth().user?.id;
 
   const load = useCallback(async () => {
     try {
@@ -34,29 +40,43 @@ export function useDrafts() {
       // case begun before v1.7 appears in this list rather than vanishing.
       await migrateLegacyDrafts();
       const rows = await api.listDrafts();
-      setDrafts(rows.map(toUnfinished));
+      setDrafts([...unsentCases(owner, rows), ...rows.map((d) => toUnfinished(d, owner))]);
+      setFailed(false);
     } catch {
-      // Signed out, or the backend is still waking. This list is additive, so
-      // an empty one costs the author nothing a failed page would not.
-      setDrafts([]);
+      // Signed out, or the backend is still waking.
+      setDrafts(unsentCases(owner, []));
+      setFailed(true);
     } finally {
       setLoaded(true);
     }
-  }, []);
+  }, [owner]);
 
   useEffect(() => { load(); }, [load]);
 
   const remove = async (id: string) => {
+    const seen = drafts.find((x) => x.id === id)?.updatedAt;
     setDrafts((d) => d.filter((x) => x.id !== id));
-    dropBuffer(id);
+    dropBuffer(id, owner);
+    dropBuffer(typedId(id), owner);
     try {
-      await api.deleteDraft(id);
+      await api.deleteDraft(id, seen);
     } catch {
-      load(); // put it back if the server disagreed
+      load(); // put it back if the server disagreed, or holds newer words
     }
   };
 
-  return { drafts, remove, loaded, reload: load };
+  return { drafts, remove, loaded, failed, reload: load };
+}
+
+// Shown in place of the Unfinished list when it could not be read, so an
+// author does not take an empty page for a lost case.
+export function DraftsUnavailable({ onRetry }: { onRetry: () => void }) {
+  return (
+    <section className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+      <p>Your unfinished cases did not load. Check your connection and try again.</p>
+      <button onClick={onRetry} className="mt-1.5 underline underline-offset-2">Try again</button>
+    </section>
+  );
 }
 
 export function DraftList({ drafts, remove, heading = true }: {

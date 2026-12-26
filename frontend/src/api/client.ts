@@ -43,7 +43,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
     ...init,
     headers: {
-      "Content-Type": "application/json",
+      // Only with a body: on a plain read it costs a permission round trip first.
+      ...(init?.body ? { "Content-Type": "application/json" } : {}),
       ...(await authHeader()),
       ...init?.headers,
     },
@@ -61,6 +62,20 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   }
   if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
+}
+
+// For what a doctor sends: a request that never answers would lock the form or
+// hold back every later save. 90 s is longer than the server takes to wake. The
+// clock covers the sign-in check too, and what is given up on is not sent later.
+function limited<T>(path: string, init: RequestInit): Promise<T> {
+  const stop = new AbortController();
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      stop.abort();
+      reject(new Error("Submission failed.")); // the form's own words when it knows no more
+    }, 90_000);
+    request<T>(path, { ...init, signal: stop.signal }).then(resolve, reject).finally(() => clearTimeout(timer));
+  });
 }
 
 // Cache for endpoints whose data is static per backend deployment (guideline
@@ -137,19 +152,23 @@ export const api = {
   evalCase: (id: number) =>
     request<EvalCaseDetail>(`/api/v1/eval-cases/${id}`),
   createEvalCase: (payload: EvalCasePayload) =>
-    request<CreatedCase>("/api/v1/eval-cases", {
+    limited<CreatedCase>("/api/v1/eval-cases", {
       method: "POST",
       body: JSON.stringify(payload),
     }),
   updateEvalCase: (id: number, payload: EvalCasePayload) =>
-    request<CreatedCase>(`/api/v1/eval-cases/${id}`, {
+    limited<CreatedCase>(`/api/v1/eval-cases/${id}`, {
       method: "PUT",
       body: JSON.stringify(payload),
     }),
   listDrafts: () => request<CaseDraftDto[]>("/api/v1/drafts"),
-  saveDraft: (id: string, body: { condition_ids: unknown; form_state: unknown; screen_id: string | null }) =>
-    request<CaseDraftDto>(`/api/v1/drafts/${id}`, { method: "PUT", body: JSON.stringify(body) }),
-  deleteDraft: (id: string) => request<void>(`/api/v1/drafts/${id}`, { method: "DELETE" }),
+  // base_updated_at: the version this text was typed over. The server answers 409
+  // with its own copy instead of overwriting a version we have not seen.
+  saveDraft: (id: string, body: { condition_ids: unknown; form_state: unknown; screen_id: string | null; base_updated_at?: string | null }) =>
+    limited<CaseDraftDto>(`/api/v1/drafts/${id}`, { method: "PUT", body: JSON.stringify(body) }),
+  // base: the version being discarded. The server keeps one saved since.
+  deleteDraft: (id: string, base?: string | null) =>
+    request<void>(`/api/v1/drafts/${id}${base ? `?base_updated_at=${encodeURIComponent(base)}` : ""}`, { method: "DELETE" }),
   me: () => request<AuthUser>("/api/v1/auth/me"),
   setCadre: (cadre: string, cadreOther: string | null) =>
     request<AuthUser>("/api/v1/auth/me/cadre", {

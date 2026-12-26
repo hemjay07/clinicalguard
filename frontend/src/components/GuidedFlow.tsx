@@ -5,7 +5,7 @@
 
 import type { FormState, ValidationIssue } from "../caseForm";
 import {
-  lines, safetyConflict, safetyPromptFor, requiredIssues, hasWhenItDepends,
+  submitHeading, lines, safetyConflict, safetyPromptFor, requiredIssues, hasWhenItDepends,
   parseSituational, formatSituational, parseEscalation, formatEscalation,
   ASK_PROMPT, ESCALATION_PROMPT, askAnswered, escalationAnswered,
 } from "../caseForm";
@@ -358,6 +358,7 @@ function ScreenBody({ screen, form, set, toggleArchetype, onEnter, showSafetyPro
       return (
         <div>
           <textarea {...textareaProps("query_scope", 2, "e.g. What is the diagnosis, and how would you manage this patient in the first 24 hours?")} autoFocus />
+          {form.earlier_note && <p className="mt-2 whitespace-pre-line text-xs text-neutral-500">Your earlier note (not sent to the AI): {form.earlier_note}</p>}
           {showPrompt && !askAnswered(form) && <p className="mt-3 text-sm text-amber-700">{ASK_PROMPT}</p>}
         </div>
       );
@@ -686,7 +687,7 @@ function ReviewScreen({ form, goTo, issues }: {
       )}
       {serverErrors.length > 0 && (
         <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          <p className="mb-1 font-medium">Submission failed:</p>
+          <p className="mb-1 font-medium">{submitHeading(serverErrors)}</p>
           <ul className="space-y-1">
             {serverErrors.map((iss, i) => <li key={i}>{iss.message}</li>)}
           </ul>

@@ -12,6 +12,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "./api/client";
 import { supabase } from "./supabase";
+import { isIdentityEvent, isRedundantSignIn } from "./authEvents";
 import type { AuthUser } from "./types";
 
 interface AuthState {
@@ -74,24 +75,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Only the latest run may end the loading state: the first page load and Supabase's own sign-in event
   // both start one, and an earlier, cancelled run must not leave "not loading, no user" for even a moment
   // (that is the state that sends a signed-in doctor back to the email form).
-  async function resolveUser(hasSession: boolean) {
+  // The identity /auth/me last confirmed. A repeat SIGNED_IN for this same id
+  // is ignored (see authEvents.ts) so the page underneath — the half-written
+  // case — is not unmounted by a spinner for an identity we already have.
+  const known = useRef<string | null>(null);
+
+  async function resolveUser(uid: string | null) {
     const id = ++run.current;
     const stale = () => id !== run.current;
-    if (!hasSession) { setUser(null); setServerDown(false); setLoading(false); return; }
+    known.current = null;
+    if (!uid) { setUser(null); setServerDown(false); setLoading(false); return; }
     setLoading(true);
     const who = await whoAmI(stale);
     if (stale() || who === null) return;
-    setUser(who === "rejected" || who === "down" ? null : who);
+    const resolved = who === "rejected" || who === "down" ? null : who;
+    known.current = resolved ? uid : null;
+    setUser(resolved);
     setServerDown(who === "down");
     setLoading(false);
   }
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => { void resolveUser(!!data.session); });
+    supabase.auth.getSession().then(({ data }) => { void resolveUser(data.session?.user.id ?? null); });
 
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_IN" || event === "SIGNED_OUT" || event === "USER_UPDATED") {
-        resolveUser(!!session);
+      const uid = session?.user.id ?? null;
+      if (isRedundantSignIn(event, uid, known.current)) return;
+      if (isIdentityEvent(event)) {
+        resolveUser(uid);
       }
     });
 
@@ -119,7 +130,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   function retry() {
     setLoading(true);
     setServerDown(false);
-    supabase.auth.getSession().then(({ data }) => { void resolveUser(!!data.session); });
+    supabase.auth.getSession().then(({ data }) => { void resolveUser(data.session?.user.id ?? null); });
   }
 
   return (

@@ -7,7 +7,7 @@ import type { IndexItem } from "./pageIndex";
 import { GITHUB_URL, REFERENCE_LINKS } from "./NavBar";
 
 // The desktop margin, one tree (13 Dec 2026): the mark, then "Write a case", then where a user can go
-// (Cases when signed in, Rating task for the owner and opted-in doctors, Reference), then the account,
+// (Cases when signed in, Reference), then the account,
 // small, at the foot. A page's own sections sit under that page's name in Reference, or under "On this
 // page" for pages outside it; reference stays one click deep elsewhere (#27). While a case is being
 // written the margin carries only the case outline: everything else invites leaving a half-written case.
@@ -72,7 +72,6 @@ export function Rail() {
   const { items, active } = usePageIndexState();
   const authoring = location.pathname.startsWith("/author");
   const composing = location.pathname.startsWith("/author/compose") || /^\/cases\/[^/]+\/edit$/.test(location.pathname);
-  const showRating = !!user && (user.is_owner || user.contribute_opt_in);
   const here = REFERENCE_LINKS.find((l) => location.pathname.startsWith(l.to));
   const [refOpen, setRefOpen] = useState(!!here);
   const [drawMark] = useState(() => drawMarkOnce(location.pathname));
@@ -89,7 +88,6 @@ export function Rail() {
         {composing ? sections && <nav aria-label="Case outline">{sections}</nav> : (
           <nav aria-label="Site links" className="cg-rail-links">
             {user && <NavLink to="/cases" className={linkClass}>Cases</NavLink>}
-            {showRating && <NavLink to="/decompose" className={linkClass}>Rating task</NavLink>}
             <button type="button" className={`cg-rail-group${here ? " is-here" : ""}`} aria-expanded={refOpen} onClick={() => setRefOpen((v) => !v)}>
               Reference <span aria-hidden="true">{refOpen ? "−" : "+"}</span>
             </button>

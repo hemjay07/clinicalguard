@@ -7,7 +7,7 @@ import { Mark, drawMarkOnce } from "./Mark";
 
 export const GITHUB_URL = "https://github.com/hemjay07/clinicalguard";
 
-// Nav hierarchy (v1.6, kept in the rebuild): things users DO (Cases, Rating task, Write a case) stay
+// Nav hierarchy (v1.6, kept in the rebuild): things users DO (Cases, Write a case) stay
 // visible; reference material lives one click deep; account chrome sits last. The wordmark is the Home
 // link. This is the phone and small-tablet bar; from lg up the margin (Rail.tsx) carries the same links.
 const DO_LINKS = [{ to: "/cases", label: "Cases" }];
@@ -38,9 +38,6 @@ export function NavBar({ everywhere = false }: { everywhere?: boolean }) {
   const composing =
     location.pathname.startsWith("/author/compose") || /^\/cases\/[^/]+\/edit$/.test(location.pathname);
   const { user, logout } = useAuth();
-  // The rating task is a research task for invited raters. Show its link to the owner and
-  // to doctors who said they want to help further; anyone sent the address can still open it.
-  const showRating = !!user && (user.is_owner || user.contribute_opt_in);
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<ViewMode>(getAuthorView);
@@ -116,9 +113,6 @@ export function NavBar({ everywhere = false }: { everywhere?: boolean }) {
               {l.label}
             </NavLink>
           ))}
-          {showRating && (
-            <NavLink to="/decompose" className={mobileLinkClass}>Rating task</NavLink>
-          )}
 
           <p className="mt-2 px-4 pb-1 pt-2 text-xs font-semibold uppercase tracking-wider text-neutral-500">
             Reference

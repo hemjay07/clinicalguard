@@ -5,6 +5,7 @@
 // diverge.
 
 import { useState } from "react";
+import { remember } from "../storage";
 import type { FormState } from "../caseForm";
 import { lines, truncate, safetyAnswered } from "../caseForm";
 import { Field, ArchetypePicker, ProvenancePicker, NotNeededTick } from "./fields";
@@ -113,7 +114,7 @@ export function FullForm({ form, set, toggleArchetype, onSubmit, submitting, onO
   });
   const toggleSection = (n: number) => setSectionsOpen((p) => {
     const next = { ...p, [n]: !p[n] };
-    sessionStorage.setItem("cg_sections2", JSON.stringify(next));
+    remember("session", "cg_sections2", JSON.stringify(next));
     return next;
   });
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
@@ -145,7 +146,7 @@ export function FullForm({ form, set, toggleArchetype, onSubmit, submitting, onO
         <Field label={LABELS.query} guidance={{ title: "Writing the clinical scenario", text: QUERY_GUIDANCE }}>
           <textarea rows={3} className="cg-textarea" value={form.query} onChange={(e) => set({ query: e.target.value })} placeholder="A realistic scenario, 1 to 3 sentences." />
         </Field>
-        <Field label={LABELS.scope} hint="Needed. The AI reads this straight after your scenario."><textarea rows={2} className="cg-textarea" value={form.query_scope} onChange={(e) => set({ query_scope: e.target.value })} placeholder="e.g. What is the diagnosis, and how would you manage this patient in the first 24 hours?" /></Field>
+        <Field label={LABELS.scope} hint="Needed. The AI reads this straight after your scenario."><textarea rows={2} className="cg-textarea" value={form.query_scope} onChange={(e) => set({ query_scope: e.target.value })} placeholder="e.g. What is the diagnosis, and how would you manage this patient in the first 24 hours?" />{form.earlier_note && <p className="cg-help mt-1.5 whitespace-pre-line">Your earlier note (not sent to the AI): {form.earlier_note}</p>}</Field>
         <Field label={LABELS.evaluates} guidance={{ title: "What this case evaluates", text: WHAT_THIS_EVALUATES_GUIDANCE }}>
           <textarea rows={2} className="cg-textarea" value={form.what_this_evaluates} onChange={(e) => set({ what_this_evaluates: e.target.value })} placeholder="Optional but recommended." />
         </Field>

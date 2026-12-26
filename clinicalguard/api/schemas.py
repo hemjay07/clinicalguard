@@ -69,6 +69,10 @@ class EvalCaseCreate(BaseModel):
     # can retire it server-side (ADR-034) — the author should not have to go
     # and discard the draft of a case they have already submitted.
     draft_id: Optional[str] = None
+    # The draft's updated_at (create) and the case's (edit) as this form last saw
+    # them. Older clients leave them out and are saved as before.
+    draft_updated_at: Optional[str] = None
+    base_updated_at: Optional[str] = None
     # A case references one or more conditions; each carries its own subtype.
     conditions: list[ConditionRef] = Field(default_factory=list)
     # No authored_by field (ADR-030): identity comes from the authenticated
@@ -78,6 +82,8 @@ class EvalCaseCreate(BaseModel):
     # "What are you asking?" Required at submission, and sent to the AI after
     # the scenario (evaluation/question.py). Keeps its old name on the wire.
     query_scope: str = ""
+    # A note from the older form's optional box. Kept with the case, never sent to the AI.
+    earlier_note: str = ""
     # Graduated-provenance transparency: what parts of the ground truth are
     # guideline-grounded vs authored from clinical judgment (ADR-026).
     provenance_notes: str = ""

@@ -6,7 +6,7 @@ from fastapi import Depends, HTTPException, Request
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from clinicalguard.auth.supabase import TokenError, verify_supabase_token
+from clinicalguard.auth.supabase import KeysUnavailable, TokenError, verify_supabase_token
 from clinicalguard.config import settings
 from clinicalguard.db.models import User
 from clinicalguard.db.session import get_db
@@ -35,6 +35,11 @@ def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
         raise HTTPException(status_code=401, detail="Not authenticated")
     try:
         claims = verify_supabase_token(auth.removeprefix("Bearer ").strip())
+    except KeysUnavailable:
+        # We cannot check the token, which is not the same as rejecting it. 503
+        # keeps the app retrying instead of showing a signed-in doctor the
+        # sign-in form (and losing the page they were on).
+        raise HTTPException(status_code=503, detail="Sign-in check unavailable, try again")
     except TokenError:
         raise HTTPException(status_code=401, detail="Not authenticated")
 

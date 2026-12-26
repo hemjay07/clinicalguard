@@ -20,7 +20,6 @@ const ConditionPicker = lazy(() => import("./pages/ConditionPicker").then((m) =>
 const Authoring = lazy(() => import("./pages/Authoring").then((m) => ({ default: m.Authoring })));
 const Cases = lazy(() => import("./pages/Cases").then((m) => ({ default: m.Cases })));
 const CaseDetail = lazy(() => import("./pages/CaseDetail").then((m) => ({ default: m.CaseDetail })));
-const Decompose = lazy(() => import("./pages/Decompose").then((m) => ({ default: m.Decompose })));
 const Feedback = lazy(() => import("./pages/Feedback").then((m) => ({ default: m.Feedback })));
 const Methodology = lazy(() => import("./pages/Methodology").then((m) => ({ default: m.Methodology })));
 const About = lazy(() => import("./pages/About").then((m) => ({ default: m.About })));
@@ -30,8 +29,8 @@ const ExampleCases = lazy(() => import("./pages/ExampleCases").then((m) => ({ de
 const Privacy = lazy(() => import("./pages/Privacy").then((m) => ({ default: m.Privacy })));
 
 // Auth-gated (ADR-031): authoring, case browsing (result privacy — an author
-// sees only their own cases), and the decomposition task. Reference material
-// (conditions, safety rules, methodology) stays open.
+// sees only their own cases). Reference material (conditions, safety rules,
+// methodology) stays open.
 function RequireAuth({ children }: { children: React.ReactNode }) {
   const { user, loading, serverDown, retry } = useAuth();
   const location = useLocation();
@@ -46,7 +45,7 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
 const TITLES: [string, string][] = [
   ["/how-it-works", "How one case is scored"], ["/pilot-results", "Pilot results"], ["/methodology", "Methodology"],
   ["/about", "The framework"], ["/conditions", "Conditions"], ["/safety-rules", "Safety rules"], ["/privacy", "Privacy"], ["/example-cases", "Example cases"],
-  ["/login", "Sign in"], ["/author", "Write a case"], ["/cases", "Cases"], ["/decompose", "Rating task"], ["/feedback", "Feedback"],
+  ["/login", "Sign in"], ["/author", "Write a case"], ["/cases", "Cases"], ["/feedback", "Feedback"],
 ];
 // Full-height tools keep the screen to themselves.
 const NO_FOOTER = ["/how-it-works", "/author/compose"];
@@ -85,7 +84,9 @@ function AppRoutes() {
           <Route path="/cases" element={<RequireAuth><Cases /></RequireAuth>} />
           <Route path="/cases/:caseId" element={<RequireAuth><CaseDetail /></RequireAuth>} />
           <Route path="/cases/:caseId/edit" element={<RequireAuth><Authoring /></RequireAuth>} />
-          <Route path="/decompose" element={<RequireAuth><Decompose /></RequireAuth>} />
+          {/* The rating task is closed until the ethics answer (RATING_OPEN in the server's
+              routers/decomposition.py). Its page is kept in pages/Decompose.tsx. */}
+          <Route path="/decompose" element={<Navigate to="/" replace />} />
           <Route path="/feedback" element={<RequireAuth><Feedback /></RequireAuth>} />
           <Route path="/eval-dashboard" element={<Navigate to="/pilot-results" replace />} />
           <Route path="/privacy" element={<Privacy />} />

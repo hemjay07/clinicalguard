@@ -2,7 +2,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
 import { useFetch } from "../useFetch";
 import { PageContainer, Spinner, ErrorBox, Pager } from "../components/ui";
-import { DraftList, useDrafts } from "../components/DraftList";
+import { DraftList, DraftsUnavailable, useDrafts } from "../components/DraftList";
 
 // Submitted cases, ten to a page; the page lives in the address (?page=2) so Back returns to it.
 const PER_PAGE = 10;
@@ -16,7 +16,7 @@ function truncate(s: string, n = 160) {
 
 export function Cases() {
   const { data, error, loading } = useFetch(() => api.listEvalCases(), []);
-  const { drafts, remove } = useDrafts();
+  const { drafts, remove, failed, reload } = useDrafts();
   const [params, setParams] = useSearchParams();
   const pages = Math.max(1, Math.ceil((data?.length ?? 0) / PER_PAGE));
   const page = Math.min(pages, Math.max(1, Number(params.get("page")) || 1));
@@ -34,6 +34,7 @@ export function Cases() {
       {/* Unfinished work first: this is the page an author goes to looking for
           a case they started, and until now it only ever showed submitted
           ones. */}
+      {failed && <div className="mt-6"><DraftsUnavailable onRetry={reload} /></div>}
       {drafts.length > 0 && (
         <div className="mt-6">
           <DraftList drafts={drafts} remove={remove} />

@@ -4,7 +4,7 @@ import { api } from "../api/client";
 import { useFetch } from "../useFetch";
 import { PageContainer, Spinner, ErrorBox } from "../components/ui";
 import { NoteLink } from "../components/FeedbackNote";
-import { DraftList, useDrafts } from "../components/DraftList";
+import { DraftList, DraftsUnavailable, useDrafts } from "../components/DraftList";
 import { encodeConditions } from "../selection";
 import type { SelectedCondition } from "../types";
 
@@ -21,7 +21,7 @@ export function ConditionPicker() {
   // one box, not 200 rows (v1, Dec 2026).
   const [browse, setBrowse] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
-  const { drafts, remove } = useDrafts();
+  const { drafts, remove, failed, reload } = useDrafts();
 
   const filtered = useMemo(() => {
     if (!data) return [];
@@ -62,6 +62,9 @@ export function ConditionPicker() {
       {/* An author arriving here to start a case is often the same author who
           already began one and lost it. Show the unfinished ones before the
           condition list, so picking a condition isn't the only way forward. */}
+      {failed && selected.length === 0 && (
+        <div className="mt-5"><DraftsUnavailable onRetry={reload} /></div>
+      )}
       {drafts.length > 0 && selected.length === 0 && (
         <div className="mt-5">
           <DraftList drafts={drafts} remove={remove} />

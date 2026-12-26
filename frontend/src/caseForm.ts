@@ -13,6 +13,8 @@ export interface FormState {
   what_this_evaluates: string;
   // "What are you asking?" Required, and sent to the AI after the scenario.
   query_scope: string;
+  // What an older form's optional box held. Shown and saved, never sent to the AI.
+  earlier_note: string;
   provenance_notes: string;
   // "" until the author picks a tier — the radio has no default on purpose
   // (ADR-033): a pre-selected answer to "where did this come from?" is worse
@@ -45,7 +47,7 @@ export interface FormState {
 }
 
 export const EMPTY: FormState = {
-  query: "", what_this_evaluates: "", query_scope: "", provenance_notes: "",
+  query: "", what_this_evaluates: "", query_scope: "", earlier_note: "", provenance_notes: "",
   guideline_provenance: "",
   primary: "", critical_differentials: "", other_considerations: "",
   inv_required: "", inv_expected: "", inv_situational: "",
@@ -179,6 +181,7 @@ export function toPayload(f: FormState, conditions: ConditionRef[]): EvalCasePay
     query: f.query.trim(),
     what_this_evaluates: f.what_this_evaluates.trim(),
     query_scope: f.query_scope.trim(),
+    earlier_note: f.earlier_note.trim(),
     provenance_notes: f.provenance_notes.trim(),
     guideline_provenance: f.guideline_provenance || null,
     diagnoses: { primary: f.primary.trim(), critical_differentials: lines(f.critical_differentials), other_considerations: lines(f.other_considerations) },
@@ -236,6 +239,7 @@ export function fromExpectedResponse(detail: EvalCaseDetail): FormState {
     query: e.query ?? detail.query ?? "",
     what_this_evaluates: e.what_this_evaluates ?? "",
     query_scope: e.query_scope ?? detail.query_scope ?? "",
+    earlier_note: e.earlier_note ?? "",
     provenance_notes: e.provenance_notes ?? "",
     // Cases authored before v1.6 have no tier; the edit path shows the radio
     // unanswered so the author picks one the next time they save.
@@ -278,7 +282,13 @@ export function fromExpectedResponse(detail: EvalCaseDetail): FormState {
 export interface ValidationIssue {
   message: string;
   screenId: string | null;
+  // Submit got no answer, so it cannot be said to have failed.
+  noAnswer?: boolean;
 }
+
+// Above what went wrong with a submit, in both forms.
+export const submitHeading = (issues: ValidationIssue[]): string =>
+  issues.some((i) => i.noAnswer) ? "Submit did not finish:" : "Submission failed:";
 
 // The required answers live on these guided-flow screens. Kept here, next
 // to the checks themselves, so the one place that decides what "required" means

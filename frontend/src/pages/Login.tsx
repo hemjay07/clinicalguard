@@ -19,7 +19,6 @@ export function Login() {
   const reason = !sent ? null
     : sent.startsWith("/cases") ? "Sign in to see the cases you have written."
     : sent.startsWith("/author") ? "Sign in to write a case."
-    : sent.startsWith("/decompose") ? "Sign in to open the rating task."
     : "Sign in to continue.";
 
   const [email, setEmail] = useState("");

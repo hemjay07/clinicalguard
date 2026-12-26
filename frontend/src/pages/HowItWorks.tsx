@@ -41,7 +41,7 @@ const contrib = (a: Answer, k: string) => D.weights[k] * (k === "safety" ? a.saf
 
 const SCENES = [
   { t: "Same case, three answers. Why do the scores differ?", l: "One vignette, one rubric, one judge. Only the answer changes. The rest of this walkthrough shows where each point comes from." },
-  { t: "The physician writes the case", l: "A practising physician writes the vignette from a real clinical scenario. It is the only clinical text the model receives." },
+  { t: "The physician writes the case", l: "A practising physician writes the vignette about an invented patient. It is the only clinical text the model receives." },
   { t: "The physician\u2019s reference standard, sealed", l: "The same physician writes what a correct answer must contain, in three tiers, using the national guideline and clinical practice. Contraindication rules come from the verified rule library. Both are fixed before any model answers and never shown to it." },
   { t: "What is sent to the model", l: "The vignette verbatim and one fixed system line. For the two altered answers, one more instruction is added to plant a known error." },
   { t: "The response arrives", l: "Stored verbatim with the exact model version. From here on, this document is what every check reads." },

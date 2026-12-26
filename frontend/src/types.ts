@@ -184,6 +184,7 @@ export interface EvalCasePayload {
   what_this_evaluates: string;
   // "What are you asking?" Sent to the AI after the scenario.
   query_scope: string;
+  earlier_note?: string;
   provenance_notes: string;
   // Case-level provenance tier (ADR-033). Null only for the edit path before
   // the author of a pre-v1.6 case has picked one; the server rejects a null
@@ -206,6 +207,10 @@ export interface EvalCasePayload {
   other_archetypes: string[];
   // Set so a successful submit retires the draft it came from.
   draft_id?: string | null;
+  // The versions of that draft (create) and of the case (edit) this form was
+  // built on. The server answers 409 with its own copy if it has moved on.
+  draft_updated_at?: string | null;
+  base_updated_at?: string | null;
 }
 
 // An unfinished case, owned server-side (ADR-034) so it follows the author

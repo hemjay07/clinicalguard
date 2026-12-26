@@ -430,9 +430,9 @@ export function Authoring() {
   }
 
   async function submit() {
-    // No client-side gating (v1.3.1 §4) except the two questions that must be
-    // actively answered: harm (ADR-029) and provenance (ADR-033). Both are
-    // checked together (requiredIssues) so the author sees every remaining
+    // No client-side gating (v1.3.1 §4) except the four questions that must be
+    // actively answered: the ask, when to call for help, provenance (ADR-033)
+    // and harm (ADR-029). All are checked together (requiredIssues) so the author sees every remaining
     // answer at once, not one per failed submit, and neither round-trips to the
     // server unresolved.
     const problems = requiredIssues(form);

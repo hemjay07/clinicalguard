@@ -172,6 +172,7 @@ export interface EvalCasePayload {
   // No authored_by (ADR-030): identity comes from the authenticated session.
   query: string;
   what_this_evaluates: string;
+  // "What are you asking?" Sent to the AI after the scenario.
   query_scope: string;
   provenance_notes: string;
   // Case-level provenance tier (ADR-033). Null only for the edit path before
@@ -185,8 +186,10 @@ export interface EvalCasePayload {
   monitoring: { required_elements: string[]; expected_elements: string[] };
   // Flat by design (ADR-028): a finding either warrants escalation or not.
   escalation: string[];
-  // "Nothing to add" on the "When it depends" step (situational items and
-  // escalation). Stored in the case JSON; no column.
+  // "Not needed for this patient". Exactly one of the two must hold.
+  escalation_none_declared: boolean;
+  // "Nothing to add" on the "When it depends" step (situational items).
+  // Stored in the case JSON; no column.
   situational_none_declared: boolean;
   safety: { free_text: string[]; none_declared: boolean };
   reasoning_archetypes: string[];

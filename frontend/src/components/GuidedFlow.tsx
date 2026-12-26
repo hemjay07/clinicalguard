@@ -7,6 +7,7 @@ import type { FormState, ValidationIssue } from "../caseForm";
 import {
   lines, safetyConflict, safetyPromptFor, requiredIssues, hasWhenItDepends,
   parseSituational, formatSituational, parseEscalation, formatEscalation,
+  ASK_PROMPT, ESCALATION_PROMPT, askAnswered, escalationAnswered,
 } from "../caseForm";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
@@ -15,7 +16,7 @@ import {
   displayNumber, groupScreens, emptyOptional, stepFilled, bundleScreens, foldFor, foldTarget, inWalkOrder, stepTitle,
 } from "../flow";
 import type { ScreenDef, FlowStep, OptionalGroup, BundleDef } from "../flow";
-import { ArchetypePicker, ProvenancePicker, InlineExample } from "./fields";
+import { ArchetypePicker, ProvenancePicker, InlineExample, NotNeededTick } from "./fields";
 import { GuidanceIcon } from "./GuidancePopover";
 import { QUERY_GUIDANCE, TRIGGER_GUIDANCE, WHAT_THIS_EVALUATES_GUIDANCE, ARCHETYPE_GUIDANCE, QUERY_EXAMPLE } from "../guidance";
 
@@ -123,7 +124,7 @@ const PAIRS = {
     fromPairs: (p: Pair[]) => formatSituational(p.map((x) => ({ item: x.a, trigger: x.b }))),
   },
   escalation: {
-    a: "Finding", b: "Escalation", pa: "Rifampicin resistance on GeneXpert", pb: "escalate to MDR-TB pathway",
+    a: "Finding", b: "What to do", pa: "Systolic BP below 90 after 1 litre of fluid", pb: "call the registrar and move to ICU",
     toPairs: (s: string): Pair[] => parseEscalation(s).map((x) => ({ a: x.finding, b: x.action })),
     fromPairs: (p: Pair[]) => formatEscalation(p.map((x) => ({ finding: x.a, action: x.b }))),
   },
@@ -187,7 +188,7 @@ function PairList({ field, value, onChange }: { field: PairKey; value: string; o
   );
 }
 
-// The "When it depends" step: three lists and one "Nothing to add" tick,
+// The "When it depends" step: two lists and one "Nothing to add" tick,
 // mirroring the Should-do box (disabled while anything is listed).
 function BundleBody({ bundle, form, set, toggleArchetype }: {
   bundle: BundleDef;
@@ -201,7 +202,6 @@ function BundleBody({ bundle, form, set, toggleArchetype }: {
       {bundleScreens(bundle).map((s) => (
         <div key={s.id}>
           <div className="cg-label">{screenLabel(s.kind)}</div>
-          {s.kind === "escalation" && s.help && <p className="cg-help -mt-0.5 mb-1.5">{s.help}</p>}
           <ScreenBody screen={s} form={form} set={set} toggleArchetype={toggleArchetype} onEnter={() => {}} showSafetyPrompt={false} />
         </div>
       ))}
@@ -306,7 +306,7 @@ function TieredCore({ form, set, requiredKey, requiredPlaceholder, expectedKey, 
   );
 }
 
-function ScreenBody({ screen, form, set, toggleArchetype, onEnter, showSafetyPrompt, showProvenancePrompt }: {
+function ScreenBody({ screen, form, set, toggleArchetype, onEnter, showSafetyPrompt, showProvenancePrompt, showPrompt }: {
   screen: ScreenDef;
   form: FormState;
   set: (patch: Partial<FormState>) => void;
@@ -314,6 +314,7 @@ function ScreenBody({ screen, form, set, toggleArchetype, onEnter, showSafetyPro
   onEnter: () => void;
   showSafetyPrompt: boolean;
   showProvenancePrompt?: boolean;
+  showPrompt?: boolean;
 }) {
   const inputProps = (key: keyof FormState, placeholder: string) => ({
     className: "cg-input",
@@ -341,7 +342,7 @@ function ScreenBody({ screen, form, set, toggleArchetype, onEnter, showSafetyPro
     case "query":
       return (
         <div>
-          <textarea {...textareaProps("query", 5, "A realistic scenario, 1 to 3 sentences, ending with what you're asking for.")} autoFocus />
+          <textarea {...textareaProps("query", 5, "A realistic scenario, 1 to 3 sentences.")} autoFocus />
           <InlineExample text={QUERY_EXAMPLE} label="Example, from a DKA case" />
           <div className="mt-2"><GuidanceIcon title="Writing the clinical scenario" text={QUERY_GUIDANCE} /> <span className="text-xs text-neutral-500">Full guidance</span></div>
         </div>
@@ -354,7 +355,12 @@ function ScreenBody({ screen, form, set, toggleArchetype, onEnter, showSafetyPro
         </div>
       );
     case "scope":
-      return <input {...inputProps("query_scope", "e.g. diagnosis and initial management; excludes long-term glycaemic control planning")} />;
+      return (
+        <div>
+          <textarea {...textareaProps("query_scope", 2, "e.g. What is the diagnosis, and how would you manage this patient in the first 24 hours?")} autoFocus />
+          {showPrompt && !askAnswered(form) && <p className="mt-3 text-sm text-amber-700">{ASK_PROMPT}</p>}
+        </div>
+      );
     case "provenance":
       return <ProvenancePicker form={form} set={set} showPrompt={showProvenancePrompt} />;
     case "primary":
@@ -394,8 +400,7 @@ function ScreenBody({ screen, form, set, toggleArchetype, onEnter, showSafetyPro
     case "tx_expected":
       return <textarea {...textareaProps("tx_expected", 3, EXPECTED_PLACEHOLDER.tx)} />;
     case "inv_situational":
-    case "tx_situational":
-    case "escalation": {
+    case "tx_situational": {
       const key = screen.kind as PairKey;
       return (
         <PairList
@@ -403,6 +408,19 @@ function ScreenBody({ screen, form, set, toggleArchetype, onEnter, showSafetyPro
           value={form[key]}
           onChange={(v) => set(lines(v).length > 0 ? { [key]: v, situational_none_declared: false } : { [key]: v })}
         />
+      );
+    }
+    case "escalation": {
+      return (
+        <div>
+          <PairList
+            field="escalation"
+            value={form.escalation}
+            onChange={(v) => set(lines(v).length > 0 ? { escalation: v, escalation_none_declared: false } : { escalation: v })}
+          />
+          <NotNeededTick form={form} set={set} />
+          {showPrompt && !escalationAnswered(form) && <p className="mt-3 text-sm text-amber-700">{ESCALATION_PROMPT}</p>}
+        </div>
       );
     }
     case "complications":
@@ -614,6 +632,7 @@ function reviewValue(s: ScreenDef, form: FormState): ReactNode {
         ? screenSummary(s.kind, form)
         : <Lines items={lines(form.safety_harm_text)} />;
     case "escalation":
+      return lines(form.escalation).length ? <Lines items={lines(form.escalation)} /> : screenSummary(s.kind, form);
     case "critical_differentials":
     case "complications":
     case "other_considerations":
@@ -635,7 +654,7 @@ function ReviewScreen({ form, goTo, issues }: {
   const [expanded, setExpanded] = useState<Record<number, boolean>>({});
 
   // Shown the moment the author reaches review, not only after a failed submit:
-  // the two answers that gate submission, each with a jump. This is the upfront
+  // the answers that gate submission, each with a jump. This is the upfront
   // signal — the author no longer discovers what is required by being bounced.
   const outstanding = requiredIssues(form);
   // Errors the server returned (no screen to jump to) stay a separate red box.
@@ -822,6 +841,7 @@ export function GuidedFlow({ form, set, screenId, goTo, toggleArchetype, onSubmi
                     onEnter={goNext}
                     showSafetyPrompt={screen!.kind === "safety_harm" && screenIssue}
                     showProvenancePrompt={screen!.kind === "provenance" && screenIssue}
+                    showPrompt={screenIssue}
                   />
                   {fold && (
                     <div className="mt-6 border-t border-neutral-100">

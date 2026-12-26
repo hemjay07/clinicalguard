@@ -20,6 +20,7 @@ import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 
+from clinicalguard.evaluation.question import question_for
 from clinicalguard.retrieval.item_scorer import (
     ITEM_JUDGE_MODEL, SCORING_VERSION, Item, flatten_items, judge_items, score_from_verdicts,
 )
@@ -94,14 +95,15 @@ def snapshot_case(case, db, batch_dir: Path) -> dict:
 
     condition_ids = json.loads(case.condition_ids) if case.condition_ids else []
     expected = json.loads(case.expected_response)
+    question = question_for(case.query, expected)
     rules = [{"id": r.id, "condition_id": r.condition_id, "description": r.description, "source": r.source} for r in get_relevant_rules(condition_ids, db)]
     snap = {
-        "case_id": case.id, "query": case.query, "condition_ids": condition_ids, "expected_response": expected,
+        "case_id": case.id, "query": question, "condition_ids": condition_ids, "expected_response": expected,
         "ground_truth_source": case.ground_truth_source, "guideline_provenance": case.guideline_provenance,
         "author_user_id": case.author_user_id, "updated_at": str(case.updated_at or case.created_at),
         "items": [it.__dict__ for it in flatten_items(expected)], "rules": rules, "snapshot_at": now(),
     }
-    snap["case_sha"] = sha({"q": case.query, "e": expected, "r": rules})
+    snap["case_sha"] = sha({"q": question, "e": expected, "r": rules})
     write_json(batch_dir / "cases" / f"{case.id}.json", snap)
     return snap
 

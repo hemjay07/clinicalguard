@@ -2,6 +2,7 @@
 // these, so the two views stay visually and behaviorally identical.
 
 import type { FormState } from "../caseForm";
+import { lines } from "../caseForm";
 import { provenanceRequiresNotes } from "../guidance";
 import { GuidanceIcon } from "./GuidancePopover";
 import { ARCHETYPES, PROVENANCE_TIERS, PROVENANCE_GUIDANCE } from "../guidance";
@@ -101,6 +102,27 @@ export function ProvenancePicker({ form, set, showPrompt }: {
         <GuidanceIcon title="Why the source matters" text={PROVENANCE_GUIDANCE} />{" "}
         <span className="text-xs text-neutral-500">Why this matters</span>
       </div>
+    </div>
+  );
+}
+
+// The other way to answer the call-for-help question. Unavailable while a line
+// is listed, like the safety tick, so the two cannot contradict each other.
+export function NotNeededTick({ form, set }: { form: FormState; set: (patch: Partial<FormState>) => void }) {
+  const listed = lines(form.escalation).length > 0;
+  return (
+    <div className="mt-3">
+      <label className={`flex items-start gap-2.5 text-sm ${listed ? "cursor-not-allowed text-neutral-500" : "cursor-pointer text-neutral-700"}`}>
+        <input
+          type="checkbox"
+          checked={form.escalation_none_declared}
+          disabled={listed}
+          onChange={(e) => set({ escalation_none_declared: e.target.checked })}
+          className="mt-0.5 accent-brand-700"
+        />
+        <span>Not needed for this patient.</span>
+      </label>
+      {listed && <p className="mt-1.5 text-xs text-neutral-500">You've listed something above, so this doesn't apply.</p>}
     </div>
   );
 }

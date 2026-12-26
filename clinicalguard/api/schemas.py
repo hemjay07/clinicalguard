@@ -75,6 +75,8 @@ class EvalCaseCreate(BaseModel):
     # session (Depends(get_current_user)) in the router, never the client body.
     query: str
     what_this_evaluates: str = ""
+    # "What are you asking?" Required at submission, and sent to the AI after
+    # the scenario (evaluation/question.py). Keeps its old name on the wire.
     query_scope: str = ""
     # Graduated-provenance transparency: what parts of the ground truth are
     # guideline-grounded vs authored from clinical judgment (ADR-026).
@@ -91,8 +93,11 @@ class EvalCaseCreate(BaseModel):
     complications: list[str] = Field(default_factory=list)
     monitoring: Monitoring = Field(default_factory=Monitoring)
     escalation: list[str] = Field(default_factory=list)
+    # "Not needed for this patient" on the call-for-help question. Exactly one of
+    # (escalation non-empty, escalation_none_declared) must hold, like safety.
+    escalation_none_declared: bool = False
     # "Nothing to add" on the guided flow's "When it depends" step (situational
-    # investigations and treatments, and escalation). Kept distinct from empty
+    # investigations and treatments). Kept distinct from empty
     # lists, like expected_none_declared. Stored in expected_response only.
     situational_none_declared: bool = False
     safety: SafetyFlags = Field(default_factory=SafetyFlags)

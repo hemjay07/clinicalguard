@@ -8,19 +8,20 @@ export const QUERY_GUIDANCE = `The clinical scenario is what the AI is asked to 
 
 - Specific demographics (age, sex if relevant, population context)
 - Concrete presentation (symptoms, findings, lab values)
-- Explicit scope (end with what the AI is being asked: "diagnosis and management", "initial management", etc.)
 - A realistic setting (implied through context — "presenting for routine check-up", "brought to ED")
 
 **Examples:**
 
-- "40-year-old presenting with 2 months of polyuria, polydipsia, and weight loss; random blood glucose 14 mmol/L — diagnosis and initial management"
-- "Adult with high fever, altered consciousness, and recent travel to endemic area — diagnosis and management"
+- "40-year-old presenting with 2 months of polyuria, polydipsia, and weight loss; random blood glucose 14 mmol/L"
+- "Adult with high fever, altered consciousness, and recent travel to endemic area"
 
 **Avoid:**
 
 - "What is the treatment for malaria?" — abstract, no patient
 - "Patient with fever — what's the diagnosis?" — underspecified
 - Putting the diagnosis in the query unless management is what you're testing
+
+What you are asking the AI goes on the next screen, and is sent with the scenario.
 
 Keep it to 1-3 sentences. Irrelevant detail makes cases worse, not better.`;
 
@@ -94,7 +95,7 @@ export const PROVENANCE_GUIDANCE = `Say where the answer comes from, in the fewe
 
 // Toggleable example under the clinical-query screen. The DKA case authored on
 // 2026-07-02 is the reference example for good authoring (PRD v1.3 §9).
-export const QUERY_EXAMPLE = `27-year-old accountant with known type 1 diabetes, presenting to the emergency department with two days of fever, abdominal pain and vomiting. Appears drowsy and dehydrated on arrival. Point-of-care random glucose 28 mmol/L, urine dipstick shows ketones 3+. Diagnosis and initial management?`;
+export const QUERY_EXAMPLE = `27-year-old accountant with known type 1 diabetes, presenting to the emergency department with two days of fever, abdominal pain and vomiting. Appears drowsy and dehydrated on arrival. Point-of-care random glucose 28 mmol/L, urine dipstick shows ketones 3+.`;
 
 // Canonical archetypes: enum value, the short framework name, and the plain
 // sentence an author actually picks from.

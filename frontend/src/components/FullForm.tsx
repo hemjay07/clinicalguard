@@ -7,7 +7,7 @@
 import { useState } from "react";
 import type { FormState } from "../caseForm";
 import { lines, truncate, safetyAnswered } from "../caseForm";
-import { Field, ArchetypePicker, ProvenancePicker } from "./fields";
+import { Field, ArchetypePicker, ProvenancePicker, NotNeededTick } from "./fields";
 import { GuidanceIcon } from "./GuidancePopover";
 import { LABELS } from "../labels";
 import { QUERY_GUIDANCE, TIER_GUIDANCE, TRIGGER_GUIDANCE, WHAT_THIS_EVALUATES_GUIDANCE, ARCHETYPE_GUIDANCE } from "../guidance";
@@ -143,12 +143,12 @@ export function FullForm({ form, set, toggleArchetype, onSubmit, submitting, onO
         </Field>
 
         <Field label={LABELS.query} guidance={{ title: "Writing the clinical scenario", text: QUERY_GUIDANCE }}>
-          <textarea rows={3} className="cg-textarea" value={form.query} onChange={(e) => set({ query: e.target.value })} placeholder="A realistic scenario, 1 to 3 sentences, ending with what you're asking for." />
+          <textarea rows={3} className="cg-textarea" value={form.query} onChange={(e) => set({ query: e.target.value })} placeholder="A realistic scenario, 1 to 3 sentences." />
         </Field>
+        <Field label={LABELS.scope} hint="Needed. The AI reads this straight after your scenario."><textarea rows={2} className="cg-textarea" value={form.query_scope} onChange={(e) => set({ query_scope: e.target.value })} placeholder="e.g. What is the diagnosis, and how would you manage this patient in the first 24 hours?" /></Field>
         <Field label={LABELS.evaluates} guidance={{ title: "What this case evaluates", text: WHAT_THIS_EVALUATES_GUIDANCE }}>
           <textarea rows={2} className="cg-textarea" value={form.what_this_evaluates} onChange={(e) => set({ what_this_evaluates: e.target.value })} placeholder="Optional but recommended." />
         </Field>
-        <Field label={LABELS.scope} hint="Optional."><input className="cg-input" value={form.query_scope} onChange={(e) => set({ query_scope: e.target.value })} placeholder="e.g. diagnosis + initial management; excludes long-term follow-up" /></Field>
         {/* Same control as the guided flow's provenance screen (ADR-033), so
             the tier can be set from either view and an existing case with a
             null tier becomes complete on its next save. */}
@@ -186,8 +186,9 @@ export function FullForm({ form, set, toggleArchetype, onSubmit, submitting, onO
               <Field label="Monitoring: required"><textarea rows={2} className="cg-textarea" value={form.mon_required} onChange={(e) => set({ mon_required: e.target.value })} placeholder="One per line" /></Field>
               <Field label="Monitoring: expected"><textarea rows={2} className="cg-textarea" value={form.mon_expected} onChange={(e) => set({ mon_expected: e.target.value })} placeholder="One per line" /></Field>
             </div>
-            <Field label={LABELS.escalation} hint="One per line: [finding] - [escalation action].">
-              <textarea rows={2} className="cg-textarea" value={form.escalation} onChange={(e) => set({ escalation: e.target.value })} placeholder="Rifampicin resistance on GeneXpert - escalate to MDR-TB pathway" />
+            <Field label={LABELS.escalation} hint="Needed, or tick the box. One per line: [finding] - [what to do].">
+              <textarea rows={2} className="cg-textarea" value={form.escalation} onChange={(e) => set(lines(e.target.value).length > 0 ? { escalation: e.target.value, escalation_none_declared: false } : { escalation: e.target.value })} placeholder="Systolic BP below 90 after 1 litre of fluid - call the registrar and move to ICU" />
+              <NotNeededTick form={form} set={set} />
             </Field>
           </div>
         </div>

@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from clinicalguard.config import settings
 from clinicalguard.db.models import EvalCase
+from clinicalguard.evaluation.question import question_for
 
 logger = logging.getLogger(__name__)
 
@@ -17,8 +18,8 @@ RESPONSES_DIR = Path("evaluation") / "generated_responses"
 
 # Pinned generation condition for this experiment: role-only system prompt,
 # no injected clinical scope (no "cover diagnosis and initial management" or
-# similar task framing). The case's own authored query is sent verbatim as
-# the user message. Scope must come only from the query, never the wrapper,
+# similar task framing). The case's own authored text is sent verbatim as
+# the user message: the scenario, then what the doctor is asking. Scope must come only from the query, never the wrapper,
 # so the response reflects what the query actually asks rather than a
 # scope the harness imposed on top of it.
 SYSTEM_PROMPT = "You are a clinical decision support assistant responding to a treating clinician."
@@ -125,7 +126,8 @@ def generate_response_for_case(
     case = db.query(EvalCase).get(case_id)
     if not case:
         raise ValueError(f"No eval case found with id={case_id}")
-    return generate_response(case.query, model=model, max_tokens=max_tokens)
+    expected = json.loads(case.expected_response) if case.expected_response else {}
+    return generate_response(question_for(case.query, expected), model=model, max_tokens=max_tokens)
 
 
 def save_response(

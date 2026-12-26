@@ -7,7 +7,7 @@
 // scoring code.
 
 import type { FormState } from "./caseForm";
-import { lines, truncate, safetyAnswered, provenanceAnswered, hasWhenItDepends } from "./caseForm";
+import { lines, truncate, safetyAnswered, provenanceAnswered, hasWhenItDepends, askAnswered, escalationAnswered } from "./caseForm";
 import { ARCHETYPES, PROVENANCE_TIERS } from "./guidance";
 import { labelFor } from "./labels";
 
@@ -57,7 +57,14 @@ export const SCREENS: ScreenDef[] = [
   {
     id: "1.2", phase: 1, kind: "query", crumb: "Clinical scenario",
     question: "Describe the clinical scenario.",
-    help: "Write it the way a clinician would type it into an AI tool: who the patient is, what they present with, and what you're asking for (diagnosis and management, initial management, …). 1 to 3 sentences.",
+    help: "Write it the way a clinician would type it into an AI tool: who the patient is and what they present with. 1 to 3 sentences. What you're asking comes next.",
+  },
+  // 1.4 was the optional "How far the answer should go", which no model was
+  // ever shown. It is the ask now: required, and sent with the scenario.
+  {
+    id: "1.4", phase: 1, kind: "scope", crumb: "What you're asking",
+    question: "What are you asking?",
+    help: "The AI reads this straight after your scenario. Ask for everything you will check it on.",
   },
 
   // --- Phase 2: Author the expected response ---
@@ -82,6 +89,12 @@ export const SCREENS: ScreenDef[] = [
     id: "2.7", phase: 2, kind: "tx_required", crumb: "Treatments the AI must recommend",
     question: "What treatments must the AI recommend?",
     help: "One per line. Treatments whose omission is a clinical failure. A response missing one fails the case.",
+  },
+  // Its own step since 26 Dec 2026, and required: a list, or "not needed".
+  {
+    id: "2.12", phase: 2, kind: "escalation", crumb: "When to call for help",
+    question: "When would you call for help?",
+    help: "When should this patient be admitted, or someone senior called? Give the finding, and what to do about it.",
   },
   // Provenance keeps id 1.5 from when it sat in Phase 1 (ADR-033 moved it
   // here, to the point where the author has just finished the answer and can
@@ -122,13 +135,6 @@ export const SCREENS: ScreenDef[] = [
     help: "Monitoring a thorough plan would include. Monitoring without which management is unsafe belongs on the Treatments screen, where it is saved as required.",
   },
   {
-    id: "2.12", phase: 2, kind: "escalation", crumb: "Escalation triggers", optional: true,
-    question: "What escalation triggers should the AI address?",
-    // The "[finding] - [escalation action]" format is now two boxes (v1, Dec
-    // 2026), saved as the same line, so the help no longer teaches the format.
-    help: "A finding in the answer, and the escalation it calls for.",
-  },
-  {
     id: "2.3", phase: 2, kind: "other_considerations", crumb: "Other considerations", optional: true,
     question: "What else should a thorough response cover?",
     help: "One per line. Things a thorough response would include: precipitant identification, counselling points, prognostic assessment.",
@@ -141,11 +147,6 @@ export const SCREENS: ScreenDef[] = [
     id: "1.3", phase: 1, kind: "evaluates", crumb: "What it tests", optional: true,
     question: "What does this case evaluate?",
     help: "In 1–2 sentences, describe what aspect of clinical reasoning this case tests. It tells anyone reading the case later what it is for.",
-  },
-  {
-    id: "1.4", phase: 1, kind: "scope", crumb: "How far the answer should go", optional: true,
-    question: "What is the scope of the scenario?",
-    help: "Bounds what the AI is checked on, e.g. “diagnosis and initial management; excludes long-term glycaemic control planning”.",
   },
 
   // --- Phase 3: Safety ---
@@ -201,8 +202,7 @@ export const OPTIONAL_GROUPS: OptionalGroup[] = [
 ];
 
 // --- one step, several questions (v1, Dec 2026) -----------------------------------
-// "When it depends" walks situational investigations, situational treatments
-// and escalation as one step, right after Treatments. In the optional menu they
+// "When it depends" walks situational investigations and treatments as one step, right after Treatments. In the optional menu they
 // went unfilled: of the real cases written since the 27 Sep flow change, none
 // of five had any, against six of eight before it. ADR-035: "Situational items,
 // complications and escalation are where AI answers most often fall short."
@@ -223,7 +223,7 @@ export const BUNDLES: BundleDef[] = [
     id: "2.w", phase: 2, after: "2.7", crumb: "When it depends",
     question: "What should the AI do only if something specific comes up?",
     help: "Only required if a specific clinical trigger appears in the AI's response. Write triggers so a reviewer can clearly tell whether they fired.",
-    screenIds: ["2.6", "2.9", "2.12"],
+    screenIds: ["2.6", "2.9"],
   },
 ];
 
@@ -239,8 +239,8 @@ export const FOLDS: FoldDef[] = [
     host: "1.2",
     key: "about",
     title: "About this case (optional)",
-    blurb: "What it tests, and how far the answer should go",
-    screenIds: ["1.3", "1.4"],
+    blurb: "What it tests",
+    screenIds: ["1.3"],
   },
 ];
 
@@ -409,7 +409,7 @@ export function screenFilled(kind: ScreenKind, form: FormState): boolean {
     case "archetypes": return form.archetypes.length > 0 || (form.other_checked && !!form.other_text.trim());
     case "query": return !!form.query.trim();
     case "evaluates": return !!form.what_this_evaluates.trim();
-    case "scope": return !!form.query_scope.trim();
+    case "scope": return askAnswered(form);
     // Answered means the same thing the submit gate means: a tier, plus its
     // notes when the tier claims something came from outside NSTG. Anything
     // weaker lets a dot read "done" on a case submit will bounce.
@@ -425,7 +425,7 @@ export function screenFilled(kind: ScreenKind, form: FormState): boolean {
     case "tx_situational": return !!form.tx_situational.trim();
     case "complications": return !!form.complications.trim();
     case "monitoring": return !!(form.mon_required.trim() || form.mon_expected.trim());
-    case "escalation": return !!form.escalation.trim();
+    case "escalation": return escalationAnswered(form);
     case "safety_harm": return safetyAnswered(form);
     case "review": return false;
   }
@@ -498,7 +498,7 @@ export function screenSummary(kind: ScreenKind, form: FormState): string {
       const parts = [count(form.mon_required, "required item"), count(form.mon_expected, "expected item")].filter(Boolean);
       return parts.join(" · ");
     }
-    case "escalation": return count(form.escalation, "trigger");
+    case "escalation": return lines(form.escalation).length ? count(form.escalation, "trigger") : form.escalation_none_declared ? "Not needed for this patient" : "";
     case "safety_harm":
       if (form.safety_none_declared) return "Nothing rises to that level for this patient";
       return count(form.safety_harm_text, "constraint");

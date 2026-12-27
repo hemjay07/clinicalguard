@@ -664,7 +664,7 @@ function ReviewScreen({ form, goTo, issues }: {
   return (
     <div>
       <p className="mb-4 rounded border border-neutral-300 bg-neutral-100 px-4 py-3 text-sm leading-relaxed text-neutral-700">
-        When you submit, the ClinicalGuard maintainers can read your case, with your name. It is kept private and used to test AI models. You can edit it afterwards. <a href="/privacy" target="_blank" rel="noreferrer" className="text-brand-700 underline underline-offset-2 hover:no-underline">What we keep and why</a>.
+        When you submit, the ClinicalGuard maintainers can read your case, with your name. We keep it private, but its text goes to AI companies, to test their AI models. You can edit it afterwards. <a href="/privacy" target="_blank" rel="noreferrer" className="text-brand-700 underline underline-offset-2 hover:no-underline">What we keep and why</a>.
       </p>
       {outstanding.length > 0 && (
         <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">

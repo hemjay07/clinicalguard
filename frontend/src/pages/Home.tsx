@@ -117,11 +117,11 @@ function Hero() {
           <Link to="/how-it-works" className="cg-link">See one case marked, in 2 minutes</Link>
         </div>
         {/* Who is asking, beside the ask (approved 14 Dec 2026): a doctor decides here whether to give 30 minutes. */}
-        <p className="cg-byline">By Abdulmujeeb Opabode, MD (University of Ibadan)</p>
+        <p className="cg-byline">By Abdulmujeeb Opabode, MBBS (University of Ibadan)</p>
         <ul className="cg-facts">
-          <li>About {AUTHORING_TIME} minutes, on your phone or laptop. Your progress saves as you go.</li>
-          <li>Everyone whose case is accepted into the study is named in the acknowledgements of the research paper.</li>
-          <li>Your case is kept private and used to test AI models. <Link to="/privacy" className="cg-link">What we keep and why</Link></li>
+          <li>Set aside {AUTHORING_TIME} minutes, on your phone or laptop. Your progress saves as you go.</li>
+          <li>If your case is accepted into the study, you can be named in the acknowledgements of any research paper.</li>
+          <li>We keep your case private, but its text goes to AI companies, to test their AI models. <Link to="/privacy" className="cg-link">What we keep and why</Link></li>
         </ul>
       </div>
       <div className="cg-hero-object">
@@ -166,7 +166,7 @@ function HowSection() {
         <li className="cg-step">
           <p className="cg-step-n">3</p>
           <h3 className="cg-h3">AI answers are marked against your list</h3>
-          <p>Each line is marked met or not met, with a quote from the answer as evidence.</p>
+          <p>A line counts as met only with a quote from the answer. Your safety points are kept, but not marked yet.</p>
           <StepRows states={["met", "met", "missed"]} />
         </li>
       </ol>
@@ -212,15 +212,15 @@ function WhoSection() {
         <h2 className="cg-h2 cg-h2-s">Why it matters</h2>
         <p className="cg-body">
           Medical AI is already being used where mistakes are serious. To our knowledge, there is no
-          public test of whether AI answers follow the Nigerian Standard Treatment Guidelines. Your checklist
-          becomes part of how we check whether these systems are actually safe, in a Nigerian context,
-          against Nigerian guidelines.
+          public test of whether AI treatment advice follows the Nigerian Standard Treatment Guidelines. Your
+          checklist becomes part of how we check AI answers against them. Nigeria is our pilot. We are
+          building this for low- and middle-income countries.
         </p>
       </div>
       <div>
         <h2 className="cg-h2 cg-h2-s">Who's behind this</h2>
         <p className="cg-body">
-          ClinicalGuard is an open-source project by Abdulmujeeb Opabode, MD (University of Ibadan), built
+          ClinicalGuard is an open-source project by Abdulmujeeb Opabode, MBBS (University of Ibadan), built
           with Nigerian doctors who write the cases.
         </p>
         <p className="cg-body-s">

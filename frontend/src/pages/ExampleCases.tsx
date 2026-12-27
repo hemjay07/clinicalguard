@@ -124,7 +124,7 @@ export function ExampleCases() {
         </div>
 
         <p className="mt-6 text-sm text-slate-500">
-          These two cases are published as examples and are no longer used to score AI models.
+          These two cases are published as examples and are left out of future scoring of AI models.
         </p>
         <div className="mt-5">
           <Link to="/author" className="cg-btn-primary inline-flex px-6 py-3 text-base">Write a case</Link>

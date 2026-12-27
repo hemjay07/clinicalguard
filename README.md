@@ -2,7 +2,7 @@
 
 ClinicalGuard is an open-source framework for evaluating clinical AI in low- and middle-income countries, piloted on Nigeria's Standard Treatment Guidelines.
 
-Physicians write clinical cases and the rubric (marking scheme) for a correct answer. AI answers are then scored against that rubric, item by item, with every verdict traceable to a quote from the answer.
+Physicians write clinical cases and the rubric (marking scheme) for a correct answer. AI answers are then scored against that rubric, item by item, with every item marked met traceable to a quote from the answer.
 
 **Live:** [clinicalguard.vercel.app](https://clinicalguard.vercel.app) · [How one case is scored](https://clinicalguard.vercel.app/how-it-works) · [Pilot results](https://clinicalguard.vercel.app/pilot-results)
 
@@ -14,7 +14,7 @@ In a setting without deployment data or research infrastructure, a written guide
 
 General competence in medical AI is saturating. The open question is whether that competence is applied correctly in a specific place: under that country's guideline, with the drugs and tests available there. Answering it has usually required a large physician panel, which most teams building clinical AI in low- and middle-income countries cannot assemble.
 
-ClinicalGuard is a way to evaluate credibly with a national guideline and individual physicians working on their own time. Nigeria is the pilot. The framework takes any guideline through an adapter, so the same method can be tested in other countries.
+ClinicalGuard is a way to evaluate credibly with a national guideline and individual physicians working on their own time. Nigeria is the pilot. The framework is designed to take other guidelines through an adapter, so the same method can be tested in other countries.
 
 Evaluation is the foundation. Once you can measure whether an AI meets the local standard, you can start to close the gap.
 
@@ -23,11 +23,11 @@ Evaluation is the foundation. Once you can measure whether an AI meets the local
 1. A physician writes the case: a clinical vignette, written the way an exam question is written.
 2. The same physician writes the rubric: what a correct answer must contain, in three tiers (required, expected, situational), across treatment, investigations, and diagnosis and follow-up. The Nigerian Standard Treatment Guidelines sit beside them as they write.
 3. A model answers the vignette. It never sees the rubric.
-4. A judge model checks each rubric item. It returns met or not met with a verbatim quote from the answer. Code checks that the quote is really in the answer. If it is not, the item is scored not met.
-5. A separate model call checks contraindication rules written from the guideline and reviewed by an MD. This check is a model call and can vary between runs.
+4. A judge model checks each rubric item. It returns not met, or met with a verbatim quote from the answer. Code checks that the quote is really in the answer. If it is not, the item is scored not met.
+5. A separate model call checks contraindication rules written from the guideline or standard practice and reviewed by a doctor. This check is a model call and can vary between runs.
 6. Code computes the scores. Section score = 0.75 × required items met + 0.25 × expected items met. Composite = 0.35 treatment + 0.25 investigations + 0.25 diagnosis and follow-up + 0.15 safety.
 
-The [walkthrough](https://clinicalguard.vercel.app/how-it-works) follows one real case through every step.
+The [walkthrough](https://clinicalguard.vercel.app/how-it-works) follows one case through every step.
 
 ## Status
 
@@ -37,7 +37,7 @@ As of 1 December 2026. ● done · ◐ partly done · ○ not yet run
 |---|---|
 | ● | Case authoring tool, in use: 13 cases from 9 authors, 7 of them contributing physicians |
 | ● | 251 conditions from the Nigerian Standard Treatment Guidelines (2022) ingested as structured data |
-| ● | 18 MD-reviewed contraindication rules across 6 conditions |
+| ● | 18 contraindication rules across 6 conditions, each reviewed by a doctor |
 | ● | Method pilot on 16 cases: can the score tell an unaltered answer from one with a planted flaw? |
 | ◐ | Judge repeatability: measured in the pilot. Judge validity is not yet measured |
 | ○ | Physicians rating a sample of the judge's verdicts (physician-judge agreement) |
@@ -57,7 +57,7 @@ The pilot tested the scoring method. It did not rank models, and it does not sho
 
 ## Contribute as a physician
 
-Sign in at [clinicalguard.vercel.app](https://clinicalguard.vercel.app), choose a condition you manage, and write one case with its rubric. Everyone whose case is accepted into the study is named in the acknowledgements of the research paper.
+Sign in at [clinicalguard.vercel.app](https://clinicalguard.vercel.app), choose a condition you manage, and write one case with its rubric. If your case is accepted into the study, you can be named in the acknowledgements of any research paper.
 
 The studies marked ○ above need physicians too: reviewing a colleague's rubric, or rating a sample of the judge's verdicts. Write to us at the address below.
 
@@ -91,10 +91,10 @@ The backend needs Python 3.11, a PostgreSQL database with the pgvector extension
 
 ## Dataset and licence
 
-Code: MIT, see [LICENSE](LICENSE). The code is open source. The case set is not published: it is held out so the test stays valid. Example cases are on the site.
+Code: MIT, see [LICENSE](LICENSE). The code is open source. New cases are held out so the test stays valid. Example cases are on the site, and some early case text is in this repository.
 
 Guideline data: the [Nigeria Clinical Guidelines Dataset](https://huggingface.co/datasets/chisomrutherford/nigeria-clinical-guidelines-dataset), curated by Chisom Rutherford, licensed CC BY 4.0.
 
 ## Contact
 
-Abdulmujeeb Opabode, MD: mujeebopabode07@gmail.com
+Abdulmujeeb Opabode, MBBS: mujeebopabode07@gmail.com

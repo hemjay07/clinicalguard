@@ -120,8 +120,9 @@ export function Methodology() {
         </p>
         <Formula>composite = 0.35 treatment + 0.25 investigations + 0.25 diagnosis and follow-up + 0.15 safety</Formula>
         <p>
-          The 0.75 and 0.25 split and the four weights were set by the authors. They have not been
-          tested against other weightings.
+          The 0.75 and 0.25 split and the four weights were set by the authors. Tested on the 16
+          pilot cases on 25 December 2026: from 70/30 to 90/10 no pair of answers to a case changed
+          order; at 60/40 and 50/50, 2 of 48 pairs did.
         </p>
       </Sec>
 
@@ -166,7 +167,7 @@ export function Methodology() {
           <li>○ <B>Physician-judge agreement.</B> Physicians rating a sample of the judge's verdicts.</li>
           <li>○ <B>Second-physician review</B> of each rubric.</li>
           <li>○ <B>Inter-rater agreement</B> on which tier an item belongs to.</li>
-          <li>○ <B>Weight sensitivity.</B> Whether other weightings change how answers rank.</li>
+          <li>◐ <B>Weight sensitivity</B> was tested on the 16 pilot cases only.</li>
           <li>◐ <B>Judge repeatability</B> was measured in the pilot. Judge validity was not.</li>
         </ul>
       </Sec>

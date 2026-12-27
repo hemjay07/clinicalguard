@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { NavLink, Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../AuthContext";
 import { getAuthorView, setAuthorView, subscribeAuthorView } from "../authorView";
@@ -45,13 +45,31 @@ export function NavBar({ everywhere = false }: { everywhere?: boolean }) {
 
   // Any navigation closes the sheet.
   useEffect(() => { setOpen(false); }, [location.pathname]);
+  // The sheet lies over the page, so a press outside it or Escape puts it away. With a keyboard: Escape
+  // puts the focus back on the menu button (the link that held it is gone), and moving on to the page
+  // closes the sheet, which would otherwise lie over the thing in focus.
+  const header = useRef<HTMLElement>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const outside = (e: Event) => { if (!header.current?.contains(e.target as Node)) setOpen(false); };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(false); menuButton.current?.focus(); } };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("focusin", outside);
+    document.addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("focusin", outside);
+      document.removeEventListener("keydown", key);
+    };
+  }, [open]);
   useEffect(() => subscribeAuthorView(setView), []);
 
   const switchView = (v: ViewMode) => { setView(v); setAuthorView(v); };
 
   return (
     // Phones and small tablets; from lg up the margin (Rail) carries the navigation, except on the walkthrough (everywhere).
-    <header className={`sticky top-0 z-40 border-b border-neutral-300 bg-neutral-100/95 backdrop-blur${everywhere ? "" : " lg:hidden"}`}>
+    <header ref={header} className={`sticky top-0 z-40 border-b border-neutral-300 bg-neutral-100/95 backdrop-blur${everywhere ? "" : " lg:hidden"}`}>
       <nav className="flex w-full items-center gap-3 px-4 py-2.5 sm:px-6">
         <Link to="/" className="mr-auto inline-flex items-end gap-2 font-serif text-lg font-semibold text-brand-700">
           <Mark size={22} className="mb-[2px] shrink-0" animate={drawMark} />
@@ -61,8 +79,10 @@ export function NavBar({ everywhere = false }: { everywhere?: boolean }) {
           <NavLink to="/author" className="cg-btn-primary px-3.5 py-2 text-sm">Write a case</NavLink>
         )}
         <button
+          ref={menuButton}
           onClick={() => setOpen(!open)}
           aria-expanded={open}
+          aria-controls="site-menu"
           aria-label={open ? "Close menu" : "Open menu"}
           className="flex h-11 w-11 items-center justify-center rounded-lg text-neutral-700 transition-colors hover:bg-neutral-200"
         >
@@ -84,9 +104,15 @@ export function NavBar({ everywhere = false }: { everywhere?: boolean }) {
       </nav>
 
       {/* Mobile sheet: doing first, then the reference group, then the account. "Write a case" is in the
-          bar itself, so the sheet does not repeat it. */}
+          bar itself, so the sheet does not repeat it. It lies over the page instead of pushing it down (the
+          walkthrough is sized to the space under the bar), scrolls when the screen is shorter than it is, and
+          on wider screens is a panel under the menu button. A link to the page already open closes it too. */}
       {open && (
-        <div className="cg-screen-enter border-t border-neutral-300 bg-neutral-100 px-3 pb-4 pt-2">
+        <div
+          id="site-menu"
+          onClick={(e) => { if ((e.target as HTMLElement).closest("a")) setOpen(false); }}
+          className="cg-screen-enter absolute inset-x-0 top-full max-h-[calc(100dvh-100%)] overflow-y-auto overscroll-contain border-y border-neutral-300 bg-neutral-100 px-3 pb-4 pt-2 shadow-[0_24px_48px_-24px_rgba(60,45,20,0.35)] sm:left-auto sm:w-80 sm:border-l"
+        >
           {/* The authoring view switch has no room in the compose header on a
               phone, so it lives here — the one place a phone user already
               looks for the controls this page doesn't show. */}

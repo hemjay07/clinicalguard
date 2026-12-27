@@ -64,3 +64,39 @@ describe("what a doctor sends, on a network that never answers", () => {
     expect(sent).toEqual([]);
   });
 });
+
+// A sign-in past its hour is renewed before a request goes out. When the renewal
+// gets no answer the library says "no session" and keeps the sign-in. The request
+// used to go out without it and come back "Not authenticated": a signed-in doctor
+// was then shown the sign-in form, or "Submission failed: Not authenticated".
+const { AuthRetryableFetchError } = await import("@supabase/supabase-js");
+
+describe("a sign-in that could not be renewed", () => {
+  const lost = async () => ({ data: { session: null }, error: new AuthRetryableFetchError("Failed to fetch", 0) });
+  const server = (status: number) => { globalThis.fetch = (async () => new Response("{}", { status })) as typeof fetch; };
+
+  it("a refusal that follows fails as a lost connection does, not as a refusal", async () => {
+    server(401);
+    const answer = auth.getSession;
+    auth.getSession = lost;
+    const failure: any = await api.me().then(() => null, (e) => e);
+    auth.getSession = answer;
+    expect(failure).toBeInstanceOf(Error);
+    expect(failure.status).toBeUndefined();
+  });
+
+  it("a page open to everyone still loads", async () => {
+    server(200);
+    const answer = auth.getSession;
+    auth.getSession = lost;
+    const got = await api.health().then(() => "loaded", () => "failed");
+    auth.getSession = answer;
+    expect(got).toBe("loaded");
+  });
+
+  it("a refusal to a visitor who is not signed in is still a refusal", async () => {
+    server(401);
+    const failure: any = await api.me().then(() => null, (e) => e);
+    expect(failure.status).toBe(401);
+  });
+});

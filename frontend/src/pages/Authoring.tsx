@@ -339,6 +339,9 @@ export function Authoring() {
       }
       if (cancelled) return;
 
+      // A copy kept by the site before this one names no author. It is ours only
+      // if the draft is on our list; else it may be another doctor's on this phone.
+      local.ownOnly(!server);
       const buf = local.read();
       // Asked for a draft we could not read and have no local copy of: show
       // that, and write nothing. Opening an empty form here let the first word

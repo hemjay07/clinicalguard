@@ -867,9 +867,8 @@ export function HowItWorks() {
   useEffect(() => { if (!intro) window.history.replaceState(null, "", `#scene=${scene}&answer=${v}`); }, [scene, v, intro]);
   useEffect(() => { setPhysOpen(false); setCapOpen(false); }, [scene]);
   useLayoutEffect(() => {
-    // The site header's height is not fixed: on a phone the open menu makes it several
-    // hundred pixels tall, and it closes after this page mounts. Follow it as it changes,
-    // or the page is sized against the open menu and collapses.
+    // The site header's height is not fixed (it follows the text size). Follow it as it
+    // changes. The open menu lies over the page and does not count.
     const h = document.querySelector("header");
     const set = () => root.current?.style.setProperty("--nav-h", `${h?.getBoundingClientRect().height ?? 64}px`);
     set();

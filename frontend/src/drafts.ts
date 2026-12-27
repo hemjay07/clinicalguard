@@ -70,13 +70,18 @@ export function dropBuffer(draftId: string, owner?: number): void {
 // they move to a draft id of their own, where the unfinished list finds them.
 export function localCopy(draftId: string, owner?: number) {
   let held: string | null = null;
+  // False while a copy that names no author cannot be shown to be this author's.
+  let unnamed = true;
+  const stored = () => (unnamed ? readBuffer(draftId, owner) : loadDraft<FormState>(bufferKey(draftId, owner)));
   const others = () => {
-    const buf = readBuffer(draftId, owner);
+    const buf = stored();
     return buf && JSON.stringify(buf.state) !== held ? buf : null;
   };
   return {
+    // Asked again on every load: one failed load must not hide the copy for as long as the page is open.
+    ownOnly(only: boolean): void { unnamed = !only; },
     read() {
-      const buf = readBuffer(draftId, owner);
+      const buf = stored();
       if (buf) held = JSON.stringify(buf.state);
       return buf;
     },
@@ -95,7 +100,9 @@ export function localCopy(draftId: string, owner?: number) {
       if (!others()) patchBuffer(draftId, owner, patch);
     },
     drop(): void {
-      if (!others()) dropBuffer(draftId, owner);
+      if (others()) return;
+      if (unnamed) dropBuffer(draftId, owner);
+      else clearDraft(bufferKey(draftId, owner));
     },
   };
 }

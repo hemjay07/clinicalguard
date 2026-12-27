@@ -43,7 +43,7 @@ As of 1 December 2026. ● done · ◐ partly done · ○ not yet run
 | ○ | Physicians rating a sample of the judge's verdicts (physician-judge agreement) |
 | ○ | Second-physician review of each rubric |
 | ○ | Inter-rater agreement on rubric tiers |
-| ○ | Sensitivity of the composite to its weights |
+| ◐ | Sensitivity of the scores to the weights: tested on the 16 pilot cases only, 25 December 2026 |
 
 ### The pilot in brief
 
@@ -59,7 +59,7 @@ The pilot tested the scoring method. It did not rank models, and it does not sho
 
 Sign in at [clinicalguard.vercel.app](https://clinicalguard.vercel.app), choose a condition you manage, and write one case with its rubric. If your case is accepted into the study, you can be named in the acknowledgements of any research paper.
 
-The studies marked ○ above need physicians too: reviewing a colleague's rubric, or rating a sample of the judge's verdicts. Write to us at the address below.
+Second-physician review, marked ○ above, needs physicians too: reviewing a colleague's rubric. Write to us at the address below.
 
 ## Repository
 

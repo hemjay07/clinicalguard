@@ -11,7 +11,7 @@
 
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "./api/client";
-import { supabase } from "./supabase";
+import { supabase, signOutOnThisDevice, signInOnThisDevice, onSignInRemovedElsewhere } from "./supabase";
 import { isIdentityEvent, isRedundantSignIn } from "./authEvents";
 import type { AuthUser } from "./types";
 
@@ -95,8 +95,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setLoading(false);
   }
 
+  // The sign-in kept on this device, on arrival and on "Try again". When it could not be renewed
+  // (no answer from the sign-in service) the doctor is told to try again, not shown the sign-in form.
+  function checkSignIn() {
+    signInOnThisDevice().then(({ uid, unreachable }) => {
+      if (!unreachable) { void resolveUser(uid); return; }
+      run.current++; // ignore any answer still in flight
+      known.current = null;
+      setUser(null);
+      setServerDown(true);
+      setLoading(false);
+    });
+  }
+
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => { void resolveUser(data.session?.user.id ?? null); });
+    checkSignIn();
 
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
       const uid = session?.user.id ?? null;
@@ -106,15 +119,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     });
 
+    // "Log out" in another tab with no network: the library sends this tab no notice of it.
+    const off = onSignInRemovedElsewhere(() => { void resolveUser(null); });
+
     return () => {
       run.current++; // ignore any answer still in flight
       sub.subscription.unsubscribe();
+      off();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function logout() {
-    await supabase.auth.signOut();
+    // With no network the library sends no "signed out" notice, so forget the doctor here: an answer
+    // still on its way must not sign them back in, and the same doctor signing in again is not a repeat.
+    run.current++;
+    known.current = null;
+    await signOutOnThisDevice();
     setUser(null);
     setServerDown(false);
   }
@@ -130,7 +151,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   function retry() {
     setLoading(true);
     setServerDown(false);
-    supabase.auth.getSession().then(({ data }) => { void resolveUser(data.session?.user.id ?? null); });
+    checkSignIn();
   }
 
   return (

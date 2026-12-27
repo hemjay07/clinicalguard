@@ -1,5 +1,6 @@
 // Typed fetch wrapper around the ClinicalGuard API.
 
+import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { supabase } from "../supabase";
 import type {
   ConditionListItem,
@@ -31,24 +32,32 @@ export class ApiError extends Error {
   }
 }
 
-async function authHeader(): Promise<Record<string, string>> {
+// A sign-in past its hour that could not be renewed (no answer from the sign-in
+// service): the library reports no session and keeps the sign-in. The request
+// goes out without it, so pages open to everyone still load; a refusal that
+// comes back is then a lost connection, not a doctor who is signed out.
+async function signIn(): Promise<{ header: Record<string, string>; unrenewed: boolean }> {
   // supabase-js holds the session locally and refreshes it as needed; the
   // verified access token is the only identity the backend accepts (ADR-031).
-  const { data } = await supabase.auth.getSession();
+  const { data, error } = await supabase.auth.getSession();
   const token = data.session?.access_token;
-  return token ? { Authorization: `Bearer ${token}` } : {};
+  return { header: token ? { Authorization: `Bearer ${token}` } : {}, unrenewed: !token && isAuthRetryableFetchError(error) };
 }
 
+const authHeader = async (): Promise<Record<string, string>> => (await signIn()).header;
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const { header, unrenewed } = await signIn();
   const res = await fetch(`${BASE}${path}`, {
     ...init,
     headers: {
       // Only with a body: on a plain read it costs a permission round trip first.
       ...(init?.body ? { "Content-Type": "application/json" } : {}),
-      ...(await authHeader()),
+      ...header,
       ...init?.headers,
     },
   });
+  if (res.status === 401 && unrenewed) throw new Error("Check your connection and try again.");
   if (!res.ok) {
     let detail: unknown = null;
     try {

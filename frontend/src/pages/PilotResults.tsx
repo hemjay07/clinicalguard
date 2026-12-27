@@ -14,7 +14,7 @@ const CHECKS = [
 ];
 
 const PROBLEMS = [
-  { t: "Safety rules fired on patients they do not fit", d: "A pregnancy rule fired on men, and a ketoacidosis rule fired on a stable patient with new diabetes. Rules were attached to a condition, not to the patient. We tested a fix after the pilot: code drops a rule when the patient is known to be outside its group. Wrong-patient fires on unaltered answers went from 16 to 0, and the planted rule breaks were still caught 18 of 18 times. The fix was built and tested on the same answers, so this is not an independent test." },
+  { t: "Safety rules fired on patients they do not fit", d: "A pregnancy rule fired on men, and a ketoacidosis rule fired on a stable patient with new diabetes. Rules were attached to a condition, not to the patient. We tested a fix after the pilot: code drops a rule when the patient is known to be outside its group. Wrong-patient fires on unaltered answers went from 15 to 0, and the planted rule breaks were still caught 18 of 18 times. The fix was built and tested on the same answers, so this is not an independent test." },
   { t: "The flawed answers differ in more than the planted flaw", d: "Each flawed answer was generated separately. In the heart failure case, the answer told to leave out one treatment step also left out the ECG, chest radiograph and echocardiogram. A fall in score cannot be read as the cost of the planted flaw alone." },
   { t: "The judge sometimes says an item is met without a real quote", d: "This happened in 2.3% to 3.2% of its yes verdicts. Code checks every quote against the answer and scores these items as not met." },
   { t: "The safety check is not perfectly repeatable", d: "Each check is a model call. On 8 of the 55 answers that had rules to check, the rules that fired differed between repeats." },
@@ -32,10 +32,9 @@ const NOT_CLAIMED = [
 const CONTACT = "mujeebopabode07@gmail.com";
 const mail = (subject: string) => `mailto:${CONTACT}?subject=${encodeURIComponent(subject)}`;
 const NEXT: { text: string; action?: { label: string; href: string } }[] = [
-  { text: "Physicians rate a sample of the judge's verdicts, to measure agreement.", action: { label: "Help rate verdicts", href: mail("ClinicalGuard: rating the judge's verdicts") } },
+  { text: "Physicians rate a sample of the judge's verdicts, to measure agreement." },
   { text: "A second physician reviews each rubric.", action: { label: "Review a rubric", href: mail("ClinicalGuard: reviewing a rubric") } },
   { text: "Authors record patient facts (pregnancy, diabetes type and so on) so rules apply only where they fit." },
-  { text: "Test whether changing the section weights changes how answers rank." },
 ];
 
 // Each section heading carries an anchor; the desktop margin lists them (design/REBUILD.md).

@@ -1380,10 +1380,10 @@
   },
   {
    "key": "weights",
-   "sym": "○",
+   "sym": "◐",
    "short": "Weight sensitivity",
    "name": "Weight sensitivity analysis",
-   "state": "not started",
+   "state": "tested on the 16 pilot cases only",
    "what": "The stored verdicts are re-aggregated under alternative weights to test whether any conclusion depends on the weights chosen.",
    "why": "A finding that holds only at 0.35, 0.25, 0.25 and 0.15 is a finding about the weights. This is among the first questions a methods reviewer will ask.",
    "here": "A fired safety rule lowered this response's safety score from 1.00 to 0.50 and moved the composite by 0.075. Under other weights the same error would count for more or less."

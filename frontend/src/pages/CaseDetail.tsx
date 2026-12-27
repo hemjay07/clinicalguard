@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useParams, useLocation, Link } from "react-router-dom";
 import { api } from "../api/client";
 import { useFetch } from "../useFetch";
@@ -55,12 +55,22 @@ function SituationalBlock({ items, valueKey }: { items?: { trigger: string; [k: 
 export function CaseDetail() {
   const { caseId } = useParams();
   const id = Number(caseId);
-  const { data, error, loading } = useFetch(() => api.evalCase(id), [id]);
+  const [again, setAgain] = useState(0);
+  const { data, error, loading } = useFetch(() => api.evalCase(id), [id, again]);
   const { user, refresh } = useAuth();
   // Set when the author was just redirected here from a successful submit
   // or edit.
   const location = useLocation();
   const nav = (location.state as { submitted?: boolean; updated?: boolean; warnings?: string[] } | null) ?? null;
+  // Just submitted: the case is in, and only the copy shown under the thank-you failed to load. The
+  // browser's own error in a red box there read as a failed submit, so it is not shown; the copy is
+  // asked for again a few times instead.
+  const justSubmitted = !!nav?.submitted;
+  useEffect(() => {
+    if (!justSubmitted || !error || again >= 3) return;
+    const t = setTimeout(() => setAgain((n) => n + 1), 5000);
+    return () => clearTimeout(t);
+  }, [justSubmitted, error, again]);
   // Contribute-more opt-in state for the success screen. "done" also covers
   // authors who opted in on an earlier case — no re-asking.
   const [interest, setInterest] = useState<"idle" | "saving" | "done">("idle");
@@ -168,7 +178,7 @@ export function CaseDetail() {
         </div>
       )}
       {loading && <Spinner />}
-      {error && <ErrorBox message={error} />}
+      {error && !justSubmitted && <ErrorBox message={error} />}
       {data && (() => {
         const e = data.expected_response ?? {};
         return (

@@ -536,6 +536,44 @@ describe("a phone that changed hands", () => {
   });
 });
 
+// Copies kept by the site before 26 December 2026 name no author. One left by
+// a doctor who typed with no signal is still on that phone.
+describe("a copy on the phone that names no author", () => {
+  const leftBehind = () => env.map.set(`cg_draft:buf:${DRAFT}`, JSON.stringify({ state: { ...EMPTY, query: "first doctor's patient" }, savedAt: "2026-12-26T10:00:00Z", screen: "1.2" }));
+
+  it("is not shown to, or saved for, a doctor whose list does not have that draft", async () => {
+    const s = server();
+    leftBehind();
+    await open();
+    expect(shown().query).toBe("");
+    type("second doctor's patient");
+    await wait(1500);
+    expect(JSON.stringify(s.rows)).not.toContain("first doctor");
+    expect(stored()).toContain("first doctor's patient");
+  });
+
+  it("is still offered to the doctor whose list has that draft", async () => {
+    server("first doctor's patient, as last saved");
+    leftBehind();
+    await open();
+    expect(asked().first).toBe("Keep what I wrote here");
+  });
+
+  // The list failing once must not hide the copy for as long as the page stays open.
+  it("is offered to its own doctor when the list fails to load and then loads on Try again", async () => {
+    server("first doctor's patient, as last saved");
+    const list = env.api.listDrafts;
+    env.api.listDrafts = async () => { throw new Error("Failed to fetch"); };
+    leftBehind();
+    await open();
+    expect(propsWith("message")?.message).toContain("did not load");
+    env.api.listDrafts = list;
+    propsWith("onClick").onClick(); // Try again
+    await wait(); await wait(1500);
+    expect(asked()?.first).toBe("Keep what I wrote here");
+  });
+});
+
 describe("discarding from an old page", () => {
   it("in the unfinished list, brings back a draft that has newer words", async () => {
     const s = server("old words");

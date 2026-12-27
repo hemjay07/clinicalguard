@@ -159,7 +159,7 @@ export function About() {
           {[
             ["●", "Case authoring tool, in use by physicians."],
             ["●", "Method pilot on 16 cases: can the score tell an unaltered answer from one with a planted flaw?", "/pilot-results", "Results"],
-            ["○", "Four validation studies, including physician agreement with the judge and second-physician review of rubrics.", "/methodology#open", "The list"],
+            ["○", "Three validation studies, including physician agreement with the judge and second-physician review of rubrics.", "/methodology#open", "The list"],
             ["○", "A deployment's own rules (formulary, available tests, local protocols) as a third layer. This needs an institutional partner."],
             ["○", "A second guideline, from another country."],
           ].map(([mark, text, to, label]) => (
@@ -179,8 +179,8 @@ export function About() {
           into the study, you can be named in the acknowledgements of any research paper.
         </p>
         <p>
-          The validation studies also need physicians: to review a colleague's rubric, or to
-          rate a sample of the judge's verdicts. If you can help with either, or you work on
+          The validation studies also need physicians to review a colleague's rubric. If you can
+          help, or you work on
           clinical AI evaluation and want to compare methods, write
           to <a href={`mailto:${CONTACT}`} className={L}>{CONTACT}</a>.
         </p>

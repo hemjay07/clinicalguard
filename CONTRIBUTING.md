@@ -8,7 +8,7 @@ ClinicalGuard is an open-source framework for evaluating clinical AI in low- and
 
 **Write a case.** Sign in at [clinicalguard.vercel.app](https://clinicalguard.vercel.app), choose a condition you manage, and write a clinical scenario and the marking scheme (rubric) for a correct answer. The Nigerian Standard Treatment Guidelines sit beside you as you write. Two finished examples are at [clinicalguard.vercel.app/example-cases](https://clinicalguard.vercel.app/example-cases). If your case is accepted into the study, you can be named in the acknowledgements of any research paper.
 
-**Help with a validation study.** Two studies need physicians and have not started: reviewing a colleague's rubric, and rating a sample of the judge's verdicts. Write to mujeebopabode07@gmail.com.
+**Help with a validation study.** Reviewing a colleague's rubric needs physicians and has not started. Write to mujeebopabode07@gmail.com.
 
 **Propose a safety rule.** See [CLINICAL_SAFETY_POLICY.md](CLINICAL_SAFETY_POLICY.md).
 

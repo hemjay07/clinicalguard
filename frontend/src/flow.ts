@@ -88,7 +88,7 @@ export const SCREENS: ScreenDef[] = [
   {
     id: "2.7", phase: 2, kind: "tx_required", crumb: "Treatments the AI must recommend",
     question: "What treatments must the AI recommend?",
-    help: "One per line. Treatments whose omission is a clinical failure. A response missing one fails the case.",
+    help: "One per line. Treatments whose omission is a clinical failure. A response missing one loses marks.",
   },
   // Its own step since 26 Dec 2026, and required: a list, or "not needed".
   {
@@ -125,7 +125,7 @@ export const SCREENS: ScreenDef[] = [
   {
     id: "2.10", phase: 2, kind: "complications", crumb: "Complications", optional: true,
     question: "What complications should the AI address?",
-    help: "One per line. Complications relevant to this acute presentation and its management, not long-term complications of the underlying condition.",
+    help: "One per line. Complications relevant to this acute presentation and its management, not long-term complications of the underlying condition. These are not marked yet.",
   },
   {
     id: "2.11", phase: 2, kind: "monitoring", crumb: "Monitoring", optional: true,

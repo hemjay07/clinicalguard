@@ -83,7 +83,7 @@ Every backend test needs the settings above, because the code reads them on impo
 
 ## 4. What you cannot run
 
-- **The held-out cases.** They are not published. The two example cases on the site are the only ones in the open.
+- **The held-out cases.** They are not published. The two example cases on the site and some early case text in this repository are in the open.
 - **The decomposition prompt builder.** It needs a rulebook that is kept private (see `docs/decomposition_rulebook.README.md`) and stops with an error without it. Nothing else depends on it.
 
 ## 5. Deploying

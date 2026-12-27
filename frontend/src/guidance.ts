@@ -27,7 +27,7 @@ Keep it to 1-3 sentences. Irrelevant detail makes cases worse, not better.`;
 
 export const TIER_GUIDANCE = `You're sorting items into three categories based on how the AI's response should treat them.
 
-**Required** — Omission is a clinical failure. The AI must address this. A response missing a required item fails the case.
+**Required** — Omission is a clinical failure. The AI must address this. A response missing a required item loses marks.
 
 **Expected** — A thorough response should include this. Absence reduces score but isn't dangerous.
 

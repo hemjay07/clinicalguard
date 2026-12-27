@@ -41,12 +41,12 @@ const contrib = (a: Answer, k: string) => D.weights[k] * (k === "safety" ? a.saf
 
 const SCENES = [
   { t: "Same case, three answers. Why do the scores differ?", l: "One vignette, one rubric, one judge. Only the answer changes. The rest of this walkthrough shows where each point comes from." },
-  { t: "The physician writes the case", l: "A practising physician writes the vignette about an invented patient. It is the only clinical text the model receives." },
-  { t: "The physician\u2019s reference standard, sealed", l: "The same physician writes what a correct answer must contain, in three tiers, using the national guideline and clinical practice. Contraindication rules come from the verified rule library. Both are fixed before any model answers and never shown to it." },
+  { t: "The physician\u2019s case", l: "A physician approved this vignette about an invented patient. It is the only clinical text the model receives for the unaltered answer." },
+  { t: "The physician\u2019s reference standard, sealed", l: "The same physician decided what a correct answer must contain, in three tiers, using the national guideline and clinical practice. Contraindication rules come from the verified rule library. Both are fixed before any model answers. The model sees neither when it writes the unaltered answer." },
   { t: "What is sent to the model", l: "The vignette verbatim and one fixed system line. For the two altered answers, one more instruction is added to plant a known error." },
   { t: "The response arrives", l: "Stored verbatim with the exact model version. From here on, this document is what every check reads." },
   { t: "What each answer covers", l: "Each answer was generated separately, so they differ in more than the planted error. Rows that change from the unaltered answer are marked." },
-  { t: "The judge links each item to a quote", l: "An LLM judge returns a binary verdict per rubric item with a verbatim quote. Code checks the quote is really in the response; if not, the item is not met." },
+  { t: "The judge links each item to a quote", l: "An LLM judge returns a binary verdict per rubric item, with a verbatim quote for each item it marks met. Code checks the quote is really in the response; if not, the item is not met." },
   { t: "Verdicts become section scores", l: "Section score = 0.75 × fraction of required items met + 0.25 × fraction of expected items met." },
   { t: "The safety rules check the response", l: "A separate model call checks each rule. Each fired rule subtracts 0.5 from the safety score. No fired rule does not establish safety." },
   { t: "The composite, and where each drop comes from", l: "Code adds four weighted parts. The change from the unaltered answer is broken down by part." },
@@ -461,12 +461,12 @@ function S11({ a }: SceneProps) {
 type Phys = { mark: "done" | "need"; text: string } | null;
 const PHYS: Phys[] = [
   null,
-  { mark: "done", text: "A practising physician approved this case." },
-  { mark: "done", text: "The same physician approved the rubric. The contraindication rules were reviewed by an MD." },
+  { mark: "done", text: "A physician approved this case." },
+  { mark: "done", text: "The same physician approved the rubric. The contraindication rules were reviewed by a doctor." },
   null, null, null,
   { mark: "need", text: "Physician review needed: a sample of the judge’s verdicts must be checked against physicians’ own verdicts." },
   null,
-  { mark: "done", text: "The rules were reviewed by an MD, who also confirmed whether each rule fits the patient for the pilot cases." },
+  { mark: "done", text: "The rules were reviewed by a doctor, who also confirmed whether each rule fits the patient for the pilot cases." },
   { mark: "need", text: "Physician review needed: the section weights were set by the authors and have not been tested by other physicians." },
   null,
   { mark: "need", text: "Physician review needed on the hollow marks. These are the open studies." },
@@ -793,7 +793,7 @@ function Intro({ onStart, onSkip }: { onStart: () => void; onSkip: () => void })
         <div className="ex-intro-body">
           <span className="ex-k">How ClinicalGuard works</span>
           <h2 className="font-serif">Physicians write the cases. AI answers are scored against them.</h2>
-          <p>Follow one real case, acute heart failure, from the physician's vignette to the final score. About two minutes.</p>
+          <p>Follow one case, acute heart failure, from the physician's vignette to the final score. About two minutes.</p>
           <p className="ex-intro-three">The same case was answered three ways:</p>
           <ul className="ex-intro-list">{D.order.map((k) => <li key={k}><b>{VLABEL[k]}.</b> {VDESC[k]}</li>)}</ul>
           <p className="ex-small ex-intro-hint">Switch between them at any time, at the top.</p>

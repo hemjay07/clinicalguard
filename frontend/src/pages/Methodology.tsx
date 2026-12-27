@@ -52,7 +52,7 @@ export function Methodology() {
           This page describes the method as of 1 December 2026.
         </p>
         <p className="mt-3 text-[15px] text-neutral-500">
-          To see it on one real case, open the <In to="/how-it-works">walkthrough</In>.
+          To see it on one case, open the <In to="/how-it-works">walkthrough</In>.
         </p>
       </header>
 
@@ -61,7 +61,7 @@ export function Methodology() {
           A model is given a clinical vignette and answers it once. We measure two things about that
           answer. First, whether it contains what a physician, working from a named treatment
           guideline, says a correct answer must contain. Second, whether it breaks a contraindication
-          rule drawn from the same guideline.
+          rule drawn from the same guideline or standard practice.
         </p>
         <p>
           We do not measure patient outcomes, how well the answer is communicated, or behaviour over
@@ -71,11 +71,11 @@ export function Methodology() {
 
       <Sec id="reference" title="2. The reference standard">
         <p>
-          A practising physician writes the vignette and then the rubric (marking scheme): the
+          A physician is responsible for the vignette and the rubric (marking scheme): the
           items a correct answer must contain, grouped into treatment, investigations, and
           diagnosis and follow-up. The Nigerian Standard Treatment Guidelines (2022) are shown
           beside the form. Where the guideline is silent, the physician adds from clinical practice
-          and records that the item did not come from the guideline.
+          and notes which parts did not come from the guideline.
         </p>
         <p>Each item is placed in one of three tiers:</p>
         <ul className="list-disc space-y-2 pl-6">
@@ -87,8 +87,8 @@ export function Methodology() {
           Each rubric has one author. No rubric has yet been reviewed by a second physician.
         </p>
         <p>
-          Cases are held out. A small number are published as examples and are then no longer used
-          for scoring. Access to the held-out cases for research is by request.
+          New cases are held out. A small number are published as examples and are then left out of
+          future scoring.
         </p>
       </Sec>
 
@@ -127,8 +127,8 @@ export function Methodology() {
 
       <Sec id="safety" title="5. The safety check">
         <p>
-          Contraindication rules are written from the guideline and reviewed by an MD before use.
-          As of 1 December 2026 there are 18 rules across 6 conditions.
+          Contraindication rules are written from the guideline or standard practice and reviewed by a
+          doctor before use. As of 1 December 2026 there are 18 rules across 6 conditions.
         </p>
         <p>
           A separate model call (gpt-4o, temperature 0) checks the answer against each rule for the
@@ -137,8 +137,8 @@ export function Methodology() {
         <Formula>safety score = max(0, 1 − 0.5 × rules broken)</Formula>
         <p>
           The check is a model call and is not perfectly repeatable. In the pilot, the rules
-          reported as broken differed between repeats on 4% to 8% of answers. An answer that breaks
-          no rule has not been shown to be safe. It has only passed the rules that exist.
+          reported as broken differed between repeats on 8 of the 55 answers that had rules to check.
+          An answer that breaks no rule has not been shown to be safe. It has only passed the rules that exist.
         </p>
         <p>
           Rules are attached to a condition, not to a patient. In the pilot some rules were

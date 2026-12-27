@@ -178,7 +178,7 @@ export function FullForm({ form, set, toggleArchetype, onSubmit, submitting, onO
           </div>
 
           <div>
-            <Field label={LABELS.complications}><textarea rows={2} className="cg-textarea" value={form.complications} onChange={(e) => set({ complications: e.target.value })} placeholder="One complication per line" /></Field>
+            <Field label={LABELS.complications} hint="These are not marked yet."><textarea rows={2} className="cg-textarea" value={form.complications} onChange={(e) => set({ complications: e.target.value })} placeholder="One complication per line" /></Field>
           </div>
 
           <div>
@@ -224,7 +224,7 @@ export function FullForm({ form, set, toggleArchetype, onSubmit, submitting, onO
       {/* Submit bar — saving is automatic (indicator lives in the page header).
           On a phone it moves to the fixed bar below, so nothing floats over it. */}
 <p className="mb-3 rounded-lg border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm text-neutral-600">
-        When you submit, the ClinicalGuard maintainers can read your case, with your name. It is kept private and used to test AI models. You can edit it afterwards. <a href="/privacy" target="_blank" rel="noreferrer" className="text-brand-700 underline underline-offset-2 hover:no-underline">What we keep and why</a>.
+        When you submit, the ClinicalGuard maintainers can read your case, with your name. We keep it private, but its text goes to AI companies, to test their AI models. You can edit it afterwards. <a href="/privacy" target="_blank" rel="noreferrer" className="text-brand-700 underline underline-offset-2 hover:no-underline">What we keep and why</a>.
       </p>
       <div className="cg-card hidden items-center justify-end p-4 lg:flex">
         <button onClick={onSubmit} disabled={submitting} className="cg-btn-primary px-6">{submitting ? "Submitting…" : "Submit case"}</button>

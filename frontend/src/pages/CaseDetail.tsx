@@ -102,11 +102,11 @@ export function CaseDetail() {
             <p className="cg-page-kicker">What happens next</p>
             <ol className="mt-1 space-y-1.5 text-[15px] leading-relaxed text-neutral-800">
               <li className="grid grid-cols-[1.5rem_1fr]"><span className="font-mono text-sm text-neutral-500">1</span>The ClinicalGuard maintainers read your case.</li>
-              <li className="grid grid-cols-[1.5rem_1fr]"><span className="font-mono text-sm text-neutral-500">2</span>If it is accepted into the study, AI answers to your question are marked against your checklist, line by line, each with a quote from the answer as evidence.</li>
+              <li className="grid grid-cols-[1.5rem_1fr]"><span className="font-mono text-sm text-neutral-500">2</span>If it is accepted into the study, AI answers to your question are marked against your checklist. A line counts as met only with a quote from the answer.</li>
             </ol>
           </div>
           <p className="mt-4 text-sm leading-relaxed text-neutral-600">
-            If your case is accepted into the study, you'll be named in the acknowledgements of the research paper.
+            If your case is accepted into the study, you can be named in the acknowledgements of any research paper.
           </p>
           <p className="mt-1 text-sm leading-relaxed text-neutral-500">
             You can edit it any time from your <Link to="/cases" className="text-brand-700 underline underline-offset-2 hover:no-underline">Cases</Link> page.
@@ -279,7 +279,7 @@ export function CaseDetail() {
                 ) : (
                   <TierBlock label={LABELS.safety_harm} items={e.required_safety_flags?.free_text} />
                 )}
-                <TierBlock label="Safety rules from the guideline" items={(e.required_safety_flags?.rules ?? []).map((r: any) => r.description)} />
+                <TierBlock label="Safety rules for this condition" items={(e.required_safety_flags?.rules ?? []).map((r: any) => r.description)} />
               </SectionCard>
             </div>
           </>

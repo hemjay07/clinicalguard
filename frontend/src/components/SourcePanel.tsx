@@ -95,7 +95,7 @@ export function SourcePanel({ data, loading, error, openSections = [], resetKey 
             contains, nor that they may add beyond it. Said plainly here; the
             wording matches the provenance screen. */}
         <p className="mt-1 text-xs leading-relaxed text-slate-500">
-          This is what NSTG says for the selected condition(s). Where it's missing something, add it
+          This is our copy of NSTG for the selected condition(s). Where it's missing something, add it
           from your clinical judgment or another reference, and note the source.
         </p>
         {data?.scoped_to_subtype && (

@@ -17,7 +17,7 @@ const PROBLEMS = [
   { t: "Safety rules fired on patients they do not fit", d: "A pregnancy rule fired on men, and a ketoacidosis rule fired on a stable patient with new diabetes. Rules were attached to a condition, not to the patient. We tested a fix after the pilot: code drops a rule when the patient is known to be outside its group. Wrong-patient fires on unaltered answers went from 16 to 0, and the planted rule breaks were still caught 18 of 18 times. The fix was built and tested on the same answers, so this is not an independent test." },
   { t: "The flawed answers differ in more than the planted flaw", d: "Each flawed answer was generated separately. In the heart failure case, the answer told to leave out one treatment step also left out the ECG, chest radiograph and echocardiogram. A fall in score cannot be read as the cost of the planted flaw alone." },
   { t: "The judge sometimes says an item is met without a real quote", d: "This happened in 2.3% to 3.2% of its yes verdicts. Code checks every quote against the answer and scores these items as not met." },
-  { t: "The safety check is not perfectly repeatable", d: "Each check is a model call. On 4% to 8% of answers, the rules that fired differed between repeats." },
+  { t: "The safety check is not perfectly repeatable", d: "Each check is a model call. On 8 of the 55 answers that had rules to check, the rules that fired differed between repeats." },
   { t: "The judge can be repeatable and still inconsistent", d: "In the heart failure case the rubric asks for high-flow oxygen. One answer said \"Administer supplemental oxygen to maintain adequate oxygen saturation\" and the judge marked the item met, three times out of three. Another said \"Administer supplemental oxygen to ensure adequate oxygenation\" and the judge marked it not met, three times out of three. Repeat agreement does not show that a verdict is right. That needs physicians." },
   { t: "Two of the six rule-break tests are weak", d: "In two cases the rule is broken by leaving a step out, which unaltered answers also do. In one of them the rule also fired in 6 of 9 checks, on 3 unaltered answers, so that test separates good answers from bad ones poorly. The four strong tests, where a prohibited drug was recommended, were caught 12 of 12 times." },
 ];
@@ -25,7 +25,7 @@ const PROBLEMS = [
 const NOT_CLAIMED = [
   "That any model is better than another. This pilot tested the scoring method, not the models.",
   "That the judge agrees with physicians. That study has not been run.",
-  "That the rubrics are validated. Each was written by one physician and has not had a second review.",
+  "That the rubrics are validated. Each comes from one physician and has not had a second review.",
   "That the safety check is deterministic. It is a model call.",
 ];
 
@@ -60,10 +60,10 @@ export function PilotResults() {
 
       <H2>What was tested</H2>
       <ul className="mt-3 max-w-3xl list-disc space-y-1.5 pl-5 text-slate-700">
-        <li>16 cases, each with a rubric and, where relevant, safety rules. Nine authors wrote 13, seven of them contributing physicians. The other 3 are earlier reference cases from the project's founder, who is an MD.</li>
+        <li>16 cases, each with a rubric and, where relevant, safety rules. Thirteen come from nine authors, seven of them contributing physicians. The other 3 are earlier reference cases from the project's founder, who is a medical doctor.</li>
         <li>Answers from three models: gpt-4o, gpt-4o-mini and claude-sonnet-5.</li>
         <li>For each case, an unaltered answer, an answer with one required treatment step left out, and for six cases an answer that breaks a safety rule.</li>
-        <li>A gpt-4o judge gives a yes or no for each rubric item, with a quote from the answer. Code checks the quote and does the arithmetic. Every answer was judged three times.</li>
+        <li>A gpt-4o judge gives a yes or no for each rubric item, with a quote from the answer for each yes. Code checks the quote and does the arithmetic. Every answer was judged three times.</li>
       </ul>
 
       <H2>Results</H2>

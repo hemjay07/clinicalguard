@@ -14,6 +14,6 @@ it("the pilot's unmet check is counted in checks, not answers", () => {
 
 it("the method page does not say the patients are real", () => {
   const text = readFileSync("src/pages/HowItWorks.tsx", "utf8");
-  expect(text).toContain("writes the vignette about an invented patient");
+  expect(text).toContain("vignette about an invented patient");
   expect(text).not.toContain("real clinical scenario");
 });

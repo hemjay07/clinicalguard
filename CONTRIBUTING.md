@@ -6,13 +6,13 @@ ClinicalGuard is an open-source framework for evaluating clinical AI in low- and
 
 ## If you are a physician
 
-**Write a case.** Sign in at [clinicalguard.vercel.app](https://clinicalguard.vercel.app), choose a condition you manage, and write a clinical scenario and the marking scheme (rubric) for a correct answer. The Nigerian Standard Treatment Guidelines sit beside you as you write. Two finished examples are at [clinicalguard.vercel.app/example-cases](https://clinicalguard.vercel.app/example-cases). Everyone whose case is accepted into the study is named in the acknowledgements of the research paper.
+**Write a case.** Sign in at [clinicalguard.vercel.app](https://clinicalguard.vercel.app), choose a condition you manage, and write a clinical scenario and the marking scheme (rubric) for a correct answer. The Nigerian Standard Treatment Guidelines sit beside you as you write. Two finished examples are at [clinicalguard.vercel.app/example-cases](https://clinicalguard.vercel.app/example-cases). If your case is accepted into the study, you can be named in the acknowledgements of any research paper.
 
 **Help with a validation study.** Two studies need physicians and have not started: reviewing a colleague's rubric, and rating a sample of the judge's verdicts. Write to mujeebopabode07@gmail.com.
 
 **Propose a safety rule.** See [CLINICAL_SAFETY_POLICY.md](CLINICAL_SAFETY_POLICY.md).
 
-What we keep and how cases are used is on the [privacy page](https://clinicalguard.vercel.app/privacy). Cases are not written as files in this repository.
+What we keep and how cases are used is on the [privacy page](https://clinicalguard.vercel.app/privacy). New cases are written on the site, not as files in this repository.
 
 ---
 
@@ -79,7 +79,7 @@ Safety rules are the most clinically sensitive part of ClinicalGuard. Read
 `CLINICAL_SAFETY_POLICY.md` before contributing any rules.
 
 **Who can contribute safety rules:**
-Clinicians familiar with the source guideline. A rule is not applied until an MD
+Clinicians familiar with the source guideline. A rule is not applied until a doctor
 has reviewed it.
 
 **The process:**

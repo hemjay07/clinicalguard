@@ -91,7 +91,7 @@ export function About() {
               and 22% of its beneficial ones. In 25% of encounters they continued a potentially
               harmful course of action despite helpful guidance from the tool.
             </p>
-            <p className="mt-2 text-xs text-neutral-500"><Cite href={PENDA_URL}>Korom et al., Nature Health 2026</Cite></p>
+            <p className="mt-2 text-xs text-neutral-500"><Cite href={PENDA_URL}>Agweyu et al., Nature Health 2026</Cite></p>
           </div>
           <div className="rounded-lg border border-neutral-200 bg-white p-5">
             <div className="font-serif text-3xl font-bold text-neutral-900">Over 80%</div>
@@ -122,7 +122,7 @@ export function About() {
         <p>
           <strong className={B}>It takes a treatment guideline as structured data.</strong> The
           first is the Nigerian Standard Treatment Guidelines (2022), with {nConditions} conditions
-          ingested. Another guideline needs only a new adapter.
+          ingested. The framework is designed to take other guidelines through an adapter.
         </p>
         <p>
           <strong className={B}>Physicians write the reference standard.</strong> A physician
@@ -131,8 +131,8 @@ export function About() {
         </p>
         <p>
           <strong className={B}>AI answers are scored against it.</strong> A judge model checks
-          each rubric item and must quote the answer to support a verdict. A separate check looks
-          for broken contraindication rules, of which there are {nSafety}, each reviewed by an MD.
+          each rubric item and must quote the answer to mark an item met. A separate check looks
+          for broken contraindication rules, of which there are {nSafety}, each reviewed by a doctor.
           Code computes the scores.
         </p>
         <p>
@@ -146,8 +146,8 @@ export function About() {
         <div className="not-prose grid grid-cols-3 gap-4">
           {[
             [nConditions, "Guideline conditions ingested"],
-            [nSafety, "MD-reviewed safety rules"],
-            [nCases, "Physician-written cases"],
+            [nSafety, "Safety rules reviewed by a doctor"],
+            [nCases, "Cases from physicians"],
           ].map(([value, label]) => (
             <div key={label} className="rounded-lg border border-neutral-200 bg-white p-5 text-center">
               <div className="font-serif text-3xl font-bold text-brand-700">{value}</div>
@@ -175,8 +175,8 @@ export function About() {
       <Section id="contribute" title="Contribute">
         <p>
           If you are a physician, you can write a case now from the{" "}
-          <Link to="/author" className={L}>authoring page</Link>. Everyone whose case is accepted
-          into the study is named in the acknowledgements of the research paper.
+          <Link to="/author" className={L}>authoring page</Link>. If your case is accepted
+          into the study, you can be named in the acknowledgements of any research paper.
         </p>
         <p>
           The validation studies also need physicians: to review a colleague's rubric, or to
@@ -199,7 +199,7 @@ export function About() {
       <footer className="border-t border-neutral-200 pt-8 text-sm text-neutral-500">
         <p>Code under the MIT License.</p>
         <p className="mt-1">
-          Abdulmujeeb Opabode, MD (University of Ibadan, 2025) · Abdulquddus Ajibade, MD (Senior AI
+          Abdulmujeeb Opabode, MBBS (University of Ibadan, 2025) · Abdulquddus Ajibade, MD (Senior AI
           Engineer at Ciba Health)
         </p>
       </footer>

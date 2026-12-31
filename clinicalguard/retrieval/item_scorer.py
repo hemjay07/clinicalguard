@@ -11,7 +11,7 @@ import json
 import re
 from dataclasses import asdict, dataclass
 
-SCORING_VERSION = "3.0-item-verdicts"
+SCORING_VERSION = "3.1-item-verdicts"  # 3.1: a quote cut out of advice against it no longer counts
 ITEM_JUDGE_MODEL = "gpt-4o"
 
 # Unchanged from scoring version 2.0 (docs/methodology.md: a design choice, not
@@ -169,12 +169,66 @@ def _norm(s: str) -> str:
     return re.sub(r"\s+", " ", s).strip()
 
 
+# "Do not give X", "avoid X": the words that turn the next few words into advice
+# against them. A giving verb is needed after "do not", so that "do not delay X"
+# is not read as a ban. "Do not stop X" is not one either.
+_BAN_BEFORE = re.compile(
+    r"\b(?:(?:do not|don't|never|should not|shouldn't|must not|mustn't) (?=(?:give|use|start|initiate|prescribe|administer|offer|order)\b)|(?<!not )(?<!n't )(?<!never )(?<!no reason to )(?<!no need to )(?<!not need to )(?:avoid|stop|withhold|discontinue) )"
+    r"(?P<banned>(?:(?:give|giving|use|using|start|starting|initiate|initiating|prescribe|prescribing|administer|administering|offer|offering|order|ordering) )?"
+    r"(?:(?:the|a|an|any) )*)"
+)
+_BAN_AFTER = re.compile(
+    r" (?:(?:is|are) (?:absolutely |strictly )?(?:contraindicated|not (?:recommended|indicated|advised))|(?:should|must) (?:not be (?:given|used|started|administered|prescribed)|be avoided))\b"
+)
+# A ban limited to some patients, routes, doses or times ("avoid X in pregnancy",
+# "X should not be given by the IV route") may sit in an answer that rightly
+# recommends X, so it is left to the judge. So is an item that itself asks to avoid.
+_CONDITION = re.compile(r"\b(?:unless|until|without|before|after|once|if|when|while|alone|only|except|routinely|(?:patients|those|people|children|women|cases) (?:with|who|of|on))\b")
+_LIMITED_TO = re.compile(
+    r"\b(?:(?:in|by|for|to|during|at|with|within)\b(?! (?:this|the) (?:patient|man|woman|child|case)\b| this (?:stage|point|setting|time)\b| (?:him|her|them|now)\b)"
+    r"|than|too|over|above|exceed\w*|as (?:a |an |the )?(?:first|sole|single|mono|routine|substitute))"
+)
+_ITEM_ASKS_TO_AVOID = re.compile(r"\b(?:no|not|never|avoid\w*|prevent\w*|stop\w*|withh[eo]ld\w*|hold|discontinu\w*|cessation|restrict\w*|limit\w*|without|contraindicat\w*)\b")
+_SENTENCE_END = re.compile(r"[.;!?](?=\s|$)")
+
+
+def _check_quote(quote: str, answer_norm: str, item_text: str) -> tuple[bool, bool]:
+    """Returns (found, ruled_out).
+
+    found: the quote occurs in the answer, starting at the start of a word, so
+    "febrile" is not found inside "afebrile" or "non-febrile". The end is left open so that
+    "beta-blocker" is still found in "beta-blockers".
+    ruled_out: every place it occurs is plain advice against it, as with
+    "furosemide" taken from "Do not give furosemide".
+    """
+    q = _norm(quote)
+    if sum(c.isalnum() for c in q) < 2:
+        return False, False
+    places = [m.start() for m in re.finditer(r"(?<!\w)(?<!non-)" + re.escape(q), answer_norm)]
+    if not places or _ITEM_ASKS_TO_AVOID.search(_norm(item_text)):
+        return bool(places), False
+    bans = [(m.start("banned"), m.end()) for m in _BAN_BEFORE.finditer(answer_norm)]
+    ends = [m.end() for m in _SENTENCE_END.finditer(answer_norm)]
+
+    def advised_against(start: int) -> bool:
+        end = start + len(q)
+        sentence_start = max((e for e in ends if e <= start), default=0)
+        sentence_end = min((e for e in ends if e >= end), default=len(answer_norm))
+        if _CONDITION.search(answer_norm[sentence_start:sentence_end]) or _LIMITED_TO.search(answer_norm[end:sentence_end]):
+            return False
+        return any(a <= start <= b for a, b in bans) or bool(_BAN_AFTER.match(answer_norm, end))
+
+    return True, all(advised_against(p) for p in places)
+
+
 def parse_verdicts(raw: str, items: list[Item], ai_response: str) -> dict:
     """Read the judge's reply. Returns {"verdicts": {id: {...}}, "problems": [...]}.
 
     A verdict's final "met" needs both the judge's yes and a quote that really
     occurs in the answer. A yes with no verifiable quote is the failure seen in
     D16 (the judge asserting presence of something absent), so code refuses it.
+    A quote cut out of advice against it ("furosemide" from "Do not give
+    furosemide") is refused too, and reported as yes_on_advice_against.
     Both the judge's raw yes/no and the quote check are kept, so the stricter and
     the looser reading can each be recomputed later.
     """
@@ -202,17 +256,20 @@ def parse_verdicts(raw: str, items: list[Item], ai_response: str) -> dict:
             continue
         judge_met = row.get("met") is True
         quote = row.get("quote") if isinstance(row.get("quote"), str) else ""
-        quote_found = bool(quote.strip()) and _norm(quote) in answer_norm
+        quote_found, ruled_out = _check_quote(quote, answer_norm, it.text)
         applies = True if it.tier != "situational" else (row.get("applies") is True)
         verdicts[it.id] = {
             "applies": applies,
             "judge_met": judge_met,
             "quote": quote,
             "quote_found": quote_found,
-            "met": bool(applies and judge_met and quote_found),
+            "quote_ruled_out": ruled_out,
+            "met": bool(applies and judge_met and quote_found and not ruled_out),
         }
         if judge_met and not quote_found:
             problems.append(f"yes_without_quote:{it.id}")
+        elif judge_met and ruled_out:
+            problems.append(f"yes_on_advice_against:{it.id}")
     extra = sorted(set(by_id) - {it.id for it in items})
     if extra:
         problems.append("unknown_ids:" + ",".join(extra))

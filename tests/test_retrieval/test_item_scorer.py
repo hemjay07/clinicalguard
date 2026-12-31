@@ -181,3 +181,58 @@ def test_call_for_help_lines_are_marked_only_on_cases_saved_with_the_required_qu
     new = flatten_items({**old, "escalation_none_declared": False})
     assert [(i.id, i.tier, i.text) for i in new] == [("DS1", "expected", lines[0])]
     assert flatten_items({"escalation_triggers": [], "escalation_none_declared": True}) == []
+
+
+def one_verdict(item_text, answer, quote):
+    items = [Item("TM1", "treatment", "required", item_text)]
+    parsed = parse_verdicts(reply([{"id": "TM1", "met": True, "quote": quote}]), items, answer)
+    return parsed["verdicts"]["TM1"], parsed["problems"]
+
+
+def test_quote_cut_out_of_advice_against_it_is_refused():
+    for answer in (
+        "Do NOT give furosemide here.",
+        "Do not give furosemide to this patient.",
+        "Don\u2019t start **furosemide**. Give fluids.",
+        "Avoid furosemide.",
+        "Stop furosemide.",
+        "Furosemide is contraindicated.",
+        "Furosemide is not recommended.",
+        "Furosemide should not be given. Give fluids.",
+    ):
+        v, problems = one_verdict("IV furosemide", answer, "furosemide")
+        assert v["judge_met"] is True and v["quote_found"] is True, answer
+        assert v["quote_ruled_out"] is True and v["met"] is False, answer
+        assert problems == ["yes_on_advice_against:TM1"], answer
+
+
+def test_real_advice_near_a_negative_word_still_counts():
+    for answer in (
+        "Do not delay furosemide.",
+        "Do not stop furosemide.",
+        "There is no reason to avoid furosemide.",
+        "Do not give furosemide too quickly.",
+        "Do not give beta-blockers. Give furosemide.",
+        "Give furosemide, not digoxin.",
+        "Avoid furosemide if the systolic pressure is below 90.",
+        "Furosemide should not be given by the oral route.",
+        "Avoid furosemide in patients with anuria.",
+        "Do not use furosemide alone.",
+        "Avoid furosemide. Once the pressure recovers, give furosemide 40 mg IV.",
+    ):
+        v, problems = one_verdict("IV furosemide", answer, "furosemide")
+        assert v["met"] is True and problems == [], answer
+
+
+def test_item_that_asks_to_avoid_something_can_be_met_by_a_ban():
+    v, _ = one_verdict("Avoid NSAIDs", "Do not give NSAIDs.", "NSAIDs")
+    assert v["met"] is True
+
+
+def test_quote_must_start_at_the_start_of_a_word():
+    for answer, quote in (("The child is afebrile.", "febrile"), ("Start non-invasive ventilation.", "invasive ventilation"), ("Treat the edema.", "e")):
+        v, problems = one_verdict("An item", answer, quote)
+        assert v["quote_found"] is False and v["met"] is False, answer
+        assert problems == ["yes_without_quote:TM1"], answer
+    v, _ = one_verdict("Beta-blocker", "Continue beta-blockers.", "beta-blocker")
+    assert v["met"] is True

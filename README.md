@@ -23,7 +23,7 @@ Evaluation is the foundation. Once you can measure whether an AI meets the local
 1. A physician writes the case: a clinical vignette, written the way an exam question is written.
 2. The same physician writes the rubric: what a correct answer must contain, in three tiers (required, expected, situational), across treatment, investigations, and diagnosis and follow-up. The Nigerian Standard Treatment Guidelines sit beside them as they write.
 3. A model answers the vignette. It never sees the rubric.
-4. A judge model checks each rubric item. It returns not met, or met with a verbatim quote from the answer. Code checks that the quote is really in the answer. If it is not, the item is scored not met.
+4. A judge model checks each rubric item. It returns not met, or met with a verbatim quote from the answer. Code checks that the quote is really in the answer, and is not cut out of advice against the item. If either check fails, the item is scored not met.
 5. A separate model call checks contraindication rules written from the guideline or standard practice and reviewed by a doctor. This check is a model call and can vary between runs.
 6. Code computes the scores. Section score = 0.75 × required items met + 0.25 × expected items met. Composite = 0.35 treatment + 0.25 investigations + 0.25 diagnosis and follow-up + 0.15 safety.
 

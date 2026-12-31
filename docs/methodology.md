@@ -26,7 +26,7 @@ New cases are held out. A small number are published as examples and are then le
 
 A judge model (gpt-4o, temperature 0) reads the answer and the list of rubric items. For each item it returns met or not met, judging the answer against the item as the physician wrote it, including any dose, route or timing the item names. When it says met, it must also return the shortest passage, copied word for word from the answer, that shows it.
 
-Code then checks that the passage is really in the answer. A verdict of met without a real quote is scored as not met. In the pilot this happened in 2.3% to 3.2% of the judge's met verdicts.
+Code then checks that the passage is really in the answer. A verdict of met without a real quote is scored as not met. In the pilot this happened in 2.3% to 3.2% of the judge's met verdicts. From scoring version 3.1, a quote cut out of plain advice against the item, such as "furosemide" from "Do not give furosemide", is also scored as not met. A ban limited to some patients, routes or doses is left to the judge.
 
 For a situational item the judge first decides whether the trigger holds. That decision has no quote check.
 
